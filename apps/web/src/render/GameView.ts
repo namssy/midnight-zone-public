@@ -1,12 +1,24 @@
 /**
  * core 상태를 그리기만 하는 층. 판정에는 관여하지 않는다.
- * 지금 모양은 임시이며, 시각 디자인이 정해지면 이 파일만 바꾸면 된다.
  */
 import { BULLET_FAST, CONFIG, type GameState } from '@game/core';
 import type Phaser from 'phaser';
+import backgroundUrl from '../../../../assets/sprites/bg.png';
+import submarineUrl from '../../../../assets/sprites/sub.png';
+import planktonUrl from '../../../../assets/sprites/plankton.png';
+import urchinUrl from '../../../../assets/sprites/urchin.png';
 
 /** 캔버스 해상도 배율. 논리 좌표(640×480)는 그대로 두고 카메라 줌으로 맞춘다. */
 export const RENDER_SCALE = 2;
+
+const SUBMARINE = 'deep-sea-submarine';
+const BACKGROUND = 'deep-sea-background';
+const PLANKTON = 'deep-sea-plankton';
+const URCHIN = 'deep-sea-urchin';
+const SUB_SIZE = 16;
+// 두 프레임의 흰 조종석 픽셀 (11, 7)의 중심.
+const COCKPIT_X = 11.5;
+const COCKPIT_Y = 7.5;
 
 const COLORS = {
   star: 0x8d95b8,
@@ -27,12 +39,30 @@ interface Spark {
 
 export class GameView {
   private readonly graphics: Phaser.GameObjects.Graphics;
+  private readonly submarine?: Phaser.GameObjects.Sprite;
+  private readonly plankton?: Phaser.GameObjects.Blitter;
+  private readonly urchins?: Phaser.GameObjects.Blitter;
   private sparks: Spark[] = [];
 
+  static preload(scene: Phaser.Scene): void {
+    if (scene.textures.exists(SUBMARINE)) return;
+    scene.load.image(BACKGROUND, backgroundUrl);
+    scene.load.spritesheet(SUBMARINE, submarineUrl, { frameWidth: SUB_SIZE, frameHeight: SUB_SIZE });
+    scene.load.spritesheet(PLANKTON, planktonUrl, { frameWidth: 8, frameHeight: 8 });
+    scene.load.spritesheet(URCHIN, urchinUrl, { frameWidth: 12, frameHeight: 12 });
+  }
+
   constructor(scene: Phaser.Scene) {
-    scene.cameras.main.setZoom(RENDER_SCALE).centerOn(CONFIG.width / 2, CONFIG.height / 2);
-    drawStarfield(scene);
-    this.graphics = scene.add.graphics();
+    setupStage(scene);
+    this.graphics = scene.add.graphics().setDepth(1);
+    if (scene.textures.exists(PLANKTON) && scene.textures.exists(URCHIN)) {
+      this.plankton = scene.add.blitter(0, 0, PLANKTON);
+      this.urchins = scene.add.blitter(0, 0, URCHIN);
+    }
+    if (scene.textures.exists(SUBMARINE)) {
+      this.submarine = scene.add.sprite(0, 0, SUBMARINE, 0)
+        .setOrigin(COCKPIT_X / SUB_SIZE, COCKPIT_Y / SUB_SIZE);
+    }
   }
 
   /**
@@ -42,19 +72,32 @@ export class GameView {
     const { drift = 0, showPlayer = true } = options;
     const g = this.graphics;
     g.clear();
+    this.plankton?.clear();
+    this.urchins?.clear();
 
     for (const b of state.bullets) {
       const fast = b.kind === BULLET_FAST;
       const color = fast ? COLORS.fastBullet : COLORS.bullet;
       const x = b.x + b.vx * drift;
       const y = b.y + b.vy * drift;
+      const blitter = fast ? this.urchins : this.plankton;
+      if (blitter) {
+        const halfSize = fast ? 6 : 4;
+        blitter.create(x - halfSize, y - halfSize, Math.floor(state.tick / 10) % 2);
+        continue;
+      }
       g.fillStyle(color, 0.25);
       g.fillCircle(x, y, fast ? 5.5 : 4.5);
       g.fillStyle(color, 1);
       g.fillCircle(x, y, fast ? 3 : 2.5);
     }
 
-    if (showPlayer) {
+    if (this.submarine) {
+      // 프레임 기준점이 조종석에 있으므로 코어 좌표가 그대로 피격 중심이다.
+      this.submarine.setVisible(showPlayer)
+        .setPosition(state.player.x, state.player.y)
+        .setFrame(Math.floor(state.tick / 6) % 2);
+    } else if (showPlayer) {
       const { x, y } = state.player;
       g.fillStyle(COLORS.player, 0.35);
       g.fillCircle(x, y, 8);
@@ -92,6 +135,20 @@ export class GameView {
       s.life -= deltaMs;
     }
     this.sparks = this.sparks.filter((s) => s.life > 0);
+  }
+}
+
+/** 게임 화면이 없는 씬(타이틀, 랭킹)용: 카메라를 논리 좌표계에 맞추고 배경만 그린다. */
+export function setupStage(scene: Phaser.Scene): void {
+  scene.cameras.main.setZoom(RENDER_SCALE).centerOn(CONFIG.width / 2, CONFIG.height / 2);
+  if (scene.textures.exists(BACKGROUND)) {
+    scene.add.image(0, 0, BACKGROUND).setOrigin(0);
+    return;
+  }
+  if (scene.textures.exists(BACKGROUND)) {
+    scene.add.image(0, 0, BACKGROUND).setOrigin(0);
+  } else {
+    drawStarfield(scene);
   }
 }
 

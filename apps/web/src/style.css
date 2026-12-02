@@ -112,7 +112,7 @@ body.touch #pad {
   content: '● ';
   font-size: 0.7em;
 }
-#hud-pause {
+#hud-button {
   pointer-events: auto;
   width: 6cqw;
   height: 6cqw;

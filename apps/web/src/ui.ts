@@ -54,11 +54,22 @@ export function isTyping(): boolean {
   return active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement;
 }
 
-/** 씬이 살아 있는 동안만 window 이벤트를 듣는다. */
+/** 씬이 살아 있는 동안만 window(또는 document) 이벤트를 듣는다. */
 export function listen<K extends keyof WindowEventMap>(
   scene: Phaser.Scene,
   type: K,
   handler: (event: WindowEventMap[K]) => void,
+): void;
+export function listen<K extends keyof DocumentEventMap>(
+  scene: Phaser.Scene,
+  type: K,
+  handler: (event: DocumentEventMap[K]) => void,
+  target: Document,
+): void;
+export function listen(
+  scene: Phaser.Scene,
+  type: string,
+  handler: (event: never) => void,
   target: Window | Document = window,
 ): void {
   target.addEventListener(type, handler as EventListener);
@@ -66,9 +77,11 @@ export function listen<K extends keyof WindowEventMap>(
 }
 
 export const hud = {
-  show(label = ''): void {
+  /** @param button HUD 오른쪽 버튼의 글자. 누르면 onButton으로 등록한 동작을 한다. */
+  show(label: string, button: string): void {
     document.getElementById('hud')!.hidden = false;
     document.getElementById('hud-label')!.textContent = label;
+    document.getElementById('hud-button')!.textContent = button;
   },
   hide(): void {
     document.getElementById('hud')!.hidden = true;
@@ -77,7 +90,17 @@ export const hud = {
     document.getElementById('hud-time')!.textContent = time;
     document.getElementById('hud-bullets')!.textContent = String(bullets);
   },
-  pauseButton(): HTMLButtonElement {
-    return document.getElementById('hud-pause') as HTMLButtonElement;
+  setLabel(label: string): void {
+    document.getElementById('hud-label')!.textContent = label;
+  },
+  onButton(scene: Phaser.Scene, handler: () => void): void {
+    const button = document.getElementById('hud-button')!;
+    const onClick = (): void => {
+      // 버튼에 포커스가 남으면 Space/Enter가 버튼을 다시 누른다.
+      button.blur();
+      handler();
+    };
+    button.addEventListener('click', onClick);
+    scene.events.once('shutdown', () => button.removeEventListener('click', onClick));
   },
 };
