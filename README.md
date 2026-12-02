@@ -1,4 +1,4 @@
-# 심연 (가제)
+# Midnight Zone (심연)
 
 사방에서 몰려오는 심해 생물을 피해 오래 버티는 웹 게임. 작은 잠수정을 8방향으로 움직이고, 한 번 닿으면 끝난다. 점수는 버틴 시간이다.
 
@@ -93,12 +93,10 @@ python3 tools/gen_sprites.py
 | 플랑크톤 | `#b6ff5c` |
 | 성게 | `#ff5a4d` |
 
-글꼴은 Galmuri11이고 크기는 12의 배수만 쓴다.
+글꼴은 Galmuri11(SIL Open Font License 1.1, [`assets/fonts/Galmuri-LICENSE.txt`](assets/fonts/Galmuri-LICENSE.txt))이고 크기는 12의 배수만 쓴다.
 
 ## 남은 일
 
-- 게임 이름 확정
 - 구현 마무리, 도트 이미지와 글꼴을 게임에 연결
 - Dockerfile 작성
 - 배포할 NAS의 CPU 아키텍처 확인
-- Galmuri 글꼴 라이선스 전문을 `assets/fonts/`에 추가 ([`assets/fonts/README.md`](assets/fonts/README.md) 참조)
