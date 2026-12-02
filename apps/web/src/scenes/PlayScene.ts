@@ -14,6 +14,7 @@ import { readInput } from '../controls.ts';
 import { TICK_MS, TickClock } from '../logic/clock.ts';
 import { formatSeconds } from '../logic/nickname.ts';
 import { PauseBudget } from '../logic/pause.ts';
+import { music, musicToggleButton } from '../music.ts';
 import { GameView } from '../render/GameView.ts';
 import { sfx } from '../sfx.ts';
 import { loadNickname } from '../storage.ts';
@@ -85,6 +86,7 @@ export class PlayScene extends Phaser.Scene {
       },
     );
 
+    music.play('play', { restart: true });
     hud.show('', 'Ⅱ');
     hud.set(formatSeconds(0), 0);
     hud.onButton(this, () => this.togglePause());
@@ -129,6 +131,7 @@ export class PlayScene extends Phaser.Scene {
           this.budget.end(now);
           this.clock.reset();
           this.phase = 'playing';
+          music.setGamePaused(false);
           clearPanel();
         } else if (this.countdownText) {
           this.countdownText.textContent = String(Math.ceil(left / 1000));
@@ -200,6 +203,7 @@ export class PlayScene extends Phaser.Scene {
     this.phase = 'dying';
     this.phaseStartedAt = now;
     sfx.hit();
+    music.stop();
     this.view.explode(x, y);
 
     // 피격 즉시 제출한다. 닉네임 입력이나 연출이 끝나기를 기다리지 않는다 (설계 8.2절).
@@ -231,6 +235,7 @@ export class PlayScene extends Phaser.Scene {
     const now = performance.now();
     this.budget.begin(now);
     this.phase = 'paused';
+    music.setGamePaused(true);
     this.countdownText = null;
 
     const time = h('p', { class: 'big' });
@@ -250,6 +255,7 @@ export class PlayScene extends Phaser.Scene {
           { class: 'row' },
           h('button', { class: 'primary', type: 'button', onClick: () => this.resume() }, '계속하기'),
           h('button', { type: 'button', onClick: () => this.scene.start('title') }, '그만두기'),
+          musicToggleButton(this),
         ),
       ),
     );

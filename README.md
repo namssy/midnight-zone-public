@@ -102,7 +102,7 @@ docs/design.md         설계 문서
 Dockerfile, compose.yml  배포용 이미지와 실행 설정
 assets/sprites/        도트 스프라이트 (PNG)
 assets/fonts/          한글 도트 글꼴 Galmuri11
-assets/music/          배경음악 (Suno AI 생성, 아직 게임에 연결하지 않음)
+assets/music/          배경음악 (Suno AI 생성)
 tools/gen_sprites.py   스프라이트 생성 스크립트
 ```
 
@@ -153,7 +153,7 @@ python3 tools/gen_sprites.py
 ## 남은 일
 
 - 화면 디자인 반영: 글꼴(Galmuri11), 색, 패널 모양이 아직 임시다. `burst.png`(피격 연출), `bubble.png`, 아이콘도 아직 게임에 연결되지 않았다
-- 배경음악 연결: [`assets/music/`](assets/music/README.md)의 2곡을 재생, 반복, 음소거 설정과 함께 게임에 붙인다
+- 배경음악을 실제 휴대폰(특히 iOS)에서 들어 보고, 반복 이음매와 곡 배정이 어울리는지 확인 ([`assets/music/README.md`](assets/music/README.md))
 - 실제 휴대폰에서 조이스틱 조작감과 작은 탄의 가독성 확인 (지금까지는 모바일 에뮬레이션으로만 확인했다)
 - 사람이 플레이해 보고 난이도 수치 조정 (지금 수치는 봇 측정으로만 확인했다)
 

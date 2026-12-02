@@ -4,6 +4,7 @@ import Phaser from 'phaser';
 import { api } from '../api.ts';
 import { TICK_MS, TickClock } from '../logic/clock.ts';
 import { formatSeconds } from '../logic/nickname.ts';
+import { music } from '../music.ts';
 import { GameView } from '../render/GameView.ts';
 import { sfx } from '../sfx.ts';
 import { clearPanel, h, hud, listen, panel, showPanel } from '../ui.ts';
@@ -79,6 +80,7 @@ export class ReplayScene extends Phaser.Scene {
     this.drift = 0;
     this.clock.reset();
     this.playing = true;
+    music.play('play', { restart: true });
     clearPanel();
     this.replay = replay;
   }
@@ -126,6 +128,7 @@ export class ReplayScene extends Phaser.Scene {
     for (const event of events) {
       if (event.type === 'hit') {
         sfx.hit();
+        music.stop();
         this.view.explode(event.x, event.y);
         this.finish();
       }

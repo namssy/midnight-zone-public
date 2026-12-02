@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { isTouchDevice } from '../controls.ts';
+import { music, musicToggleButton } from '../music.ts';
 import { NICKNAME_MAX, normalizeNickname } from '../logic/nickname.ts';
 import { GameView, setupStage } from '../render/GameView.ts';
 import { loadNickname, saveNickname } from '../storage.ts';
@@ -17,6 +18,7 @@ export class TitleScene extends Phaser.Scene {
   create(): void {
     setupStage(this);
     this.events.once('shutdown', clearPanel);
+    music.play('menu');
     this.render(false);
 
     listen(this, 'keydown', (event) => {
@@ -38,6 +40,7 @@ export class TitleScene extends Phaser.Scene {
           { class: 'row' },
           h('button', { class: 'primary', type: 'button', onClick: () => this.scene.start('play') }, '시작'),
           h('button', { type: 'button', onClick: () => this.scene.start('ranking') }, '랭킹'),
+          musicToggleButton(this),
         ),
         editingNickname ? this.nicknameEditor(nickname) : this.nicknameLine(nickname),
         h(
@@ -45,7 +48,7 @@ export class TitleScene extends Phaser.Scene {
           { class: 'dim' },
           isTouchDevice()
             ? '조이스틱으로 이동 · 오른쪽 위 버튼으로 일시정지'
-            : '이동: 방향키 / WASD · 일시정지: Esc · 시작: Enter',
+            : '이동: 방향키 / WASD · 일시정지: Esc · 시작: Enter · 음악: M',
         ),
       ),
     );

@@ -7,10 +7,12 @@ import { PlayScene } from './scenes/PlayScene.ts';
 import { RankingScene } from './scenes/RankingScene.ts';
 import { ReplayScene } from './scenes/ReplayScene.ts';
 import { TitleScene } from './scenes/TitleScene.ts';
+import { music } from './music.ts';
 import { unlockAudioOnFirstGesture } from './sfx.ts';
 
 initControls();
 unlockAudioOnFirstGesture();
+music.init();
 
 new Phaser.Game({
   type: Phaser.AUTO,
