@@ -26,12 +26,28 @@ export function initControls(): void {
 
   if (!isTouchDevice()) return;
   document.body.classList.add('touch');
-  const joystick = nipplejs.create({
+  createJoystick();
+  // 고정형 조이스틱은 만들 때의 영역 크기로 자리를 잡는다. 화면이 돌거나 크기가 바뀌면 다시 만든다.
+  let timer: number | undefined;
+  window.addEventListener('resize', () => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(createJoystick, 150);
+  });
+}
+
+let joystick: ReturnType<typeof nipplejs.create> | undefined;
+
+/** 조이스틱 영역(#pad) 가운데에 고정형 조이스틱을 둔다. 영역 어디를 눌러도 가운데 기준으로 방향을 읽는다. */
+function createJoystick(): void {
+  joystick?.destroy();
+  joystickBits = 0;
+  joystick = nipplejs.create({
     zone: document.getElementById('pad')!,
-    mode: 'dynamic',
-    size: 120,
-    color: 'white',
-    fadeTime: 100,
+    mode: 'static',
+    position: { left: '50%', top: '50%' },
+    size: 128,
+    restOpacity: 1,
+    fadeTime: 0,
   });
   joystick.on('move', (event) => {
     const { vector, force } = event.data;

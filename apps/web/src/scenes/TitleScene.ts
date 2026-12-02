@@ -30,9 +30,9 @@ export class TitleScene extends Phaser.Scene {
     showPanel(
       panel(
         '',
-        // 게임 이름은 아직 미정이다 (설계 11절).
-        h('h1', {}, '총알 피하기'),
-        h('p', { class: 'dim' }, '사방에서 날아오는 총알을 피해 오래 버티세요.'),
+        h('h1', {}, 'Midnight Zone'),
+        h('p', { class: 'accent' }, '심연'),
+        h('p', { class: 'dim' }, '사방에서 몰려오는 심해 생물을 피해 오래 버티세요.'),
         h(
           'div',
           { class: 'row' },
@@ -44,7 +44,7 @@ export class TitleScene extends Phaser.Scene {
           'p',
           { class: 'dim' },
           isTouchDevice()
-            ? '게임 화면 바깥을 터치하면 조이스틱이 나타납니다.'
+            ? '조이스틱으로 이동 · 오른쪽 위 버튼으로 일시정지'
             : '이동: 방향키 / WASD · 일시정지: Esc · 시작: Enter',
         ),
       ),
