@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#05060d" />
+    <title>총알 피하기</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- 조이스틱 영역: 화면 전체를 덮고 게임 영역 아래에 깔린다. 터치 기기에서만 켠다. -->
+      <div id="pad"></div>
+      <div id="stage">
+        <div id="game"></div>
+        <div id="hud" hidden>
+          <span id="hud-time">0.00</span>
+          <span id="hud-label"></span>
+          <span id="hud-bullets">0</span>
+          <button id="hud-pause" type="button" aria-label="일시정지">Ⅱ</button>
+        </div>
+        <div id="ui"></div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

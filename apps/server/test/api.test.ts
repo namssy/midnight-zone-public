@@ -1,0 +1,428 @@
+import {
+  CONFIG,
+  RULESET_VERSION,
+  TICK_RATE,
+  createGame,
+  encodeRle,
+  step,
+  type InputRle,
+} from '@game/core';
+import { eq } from 'drizzle-orm';
+import type { FastifyInstance } from 'fastify';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { RankingsResponse, RunResponse, SessionResponse } from '../src/api-types.ts';
+import { buildApp } from '../src/app.ts';
+import { openDb, type Db } from '../src/db/index.ts';
+import { runs, sessions } from '../src/db/schema.ts';
+import { LIMITS } from '../src/limits.ts';
+
+let db: Db;
+let app: FastifyInstance;
+let now: number;
+
+beforeEach(async () => {
+  db = openDb(':memory:');
+  now = 1_800_000_000_000;
+  app = await buildApp({ db, now: () => now, rateLimit: false });
+});
+
+afterEach(async () => {
+  await app.close();
+});
+
+/** 주어진 시드로 가만히 있다가(또는 주어진 입력으로) 맞을 때까지의 입력. */
+function playUntilHit(seed: number, input = 0): number[] {
+  const state = createGame(seed);
+  const inputs: number[] = [];
+  while (!state.dead) {
+    inputs.push(input);
+    step(state, input);
+  }
+  return inputs;
+}
+
+const simMs = (ticks: number): number => (ticks * 1000) / TICK_RATE;
+
+async function newSession(): Promise<SessionResponse> {
+  const response = await app.inject({ method: 'POST', url: '/api/sessions' });
+  expect(response.statusCode).toBe(200);
+  return response.json();
+}
+
+function submit(body: {
+  sessionId: string;
+  inputs: InputRle;
+  claimedTicks: number;
+  nickname?: string;
+}) {
+  return app.inject({ method: 'POST', url: '/api/runs', payload: body });
+}
+
+/** 세션을 받고, 정상적으로 플레이하고, 플레이 시간만큼 시계를 돌린 뒤 제출한다. */
+async function playAndSubmit(nickname?: string, input = 0): Promise<RunResponse & { sessionId: string }> {
+  const session = await newSession();
+  const inputs = playUntilHit(session.seed, input);
+  now += simMs(inputs.length) + 2000;
+  const response = await submit({
+    sessionId: session.sessionId,
+    inputs: encodeRle(inputs),
+    claimedTicks: inputs.length,
+    ...(nickname === undefined ? {} : { nickname }),
+  });
+  expect(response.statusCode).toBe(200);
+  return { ...response.json(), sessionId: session.sessionId };
+}
+
+async function rankings(): Promise<RankingsResponse> {
+  return (await app.inject({ method: 'GET', url: '/api/rankings' })).json();
+}
+
+describe('POST /api/sessions', () => {
+  it('issues a session with a server-chosen 32-bit seed', async () => {
+    const a = await newSession();
+    const b = await newSession();
+    expect(a.rulesetVersion).toBe(RULESET_VERSION);
+    expect(Number.isInteger(a.seed)).toBe(true);
+    expect(a.seed).toBeGreaterThanOrEqual(-(2 ** 31));
+    expect(a.seed).toBeLessThan(2 ** 31);
+    expect(a.sessionId).not.toBe(b.sessionId);
+    expect(a.sessionId.length).toBeGreaterThanOrEqual(32);
+  });
+});
+
+describe('POST /api/runs', () => {
+  it('accepts a legitimate replay and stores it', async () => {
+    const run = await playAndSubmit('테스터');
+    expect(run.rank).toBe(1);
+    const stored = db.select().from(runs).where(eq(runs.id, run.runId)).get();
+    expect(stored).toMatchObject({ ticks: run.ticks, nickname: '테스터', hidden: false });
+  });
+
+  it('rejects tampered claimedTicks', async () => {
+    const session = await newSession();
+    const inputs = playUntilHit(session.seed);
+    now += simMs(inputs.length + 600) + 2000;
+    const response = await submit({
+      sessionId: session.sessionId,
+      inputs: encodeRle(inputs),
+      claimedTicks: inputs.length + 600,
+    });
+    expect(response.statusCode).toBe(422);
+    expect(response.json()).toEqual({ error: 'ticks-mismatch' });
+  });
+
+  it('rejects a replay without a hit', async () => {
+    const session = await newSession();
+    const inputs = playUntilHit(session.seed).slice(0, -1);
+    now += simMs(inputs.length) + 2000;
+    const response = await submit({
+      sessionId: session.sessionId,
+      inputs: encodeRle(inputs),
+      claimedTicks: inputs.length,
+    });
+    expect(response.json()).toEqual({ error: 'replay-invalid' });
+  });
+
+  it('rejects a replay with input after the hit', async () => {
+    const session = await newSession();
+    const inputs = [...playUntilHit(session.seed), 0, 0, 0];
+    now += simMs(inputs.length) + 2000;
+    const response = await submit({
+      sessionId: session.sessionId,
+      inputs: encodeRle(inputs),
+      claimedTicks: inputs.length,
+    });
+    expect(response.json()).toEqual({ error: 'replay-invalid' });
+  });
+
+  it('rejects a replay recorded for another seed', async () => {
+    const session = await newSession();
+    const inputs = playUntilHit(session.seed + 1, 9);
+    now += simMs(inputs.length) + 2000;
+    const response = await submit({
+      sessionId: session.sessionId,
+      inputs: encodeRle(inputs),
+      claimedTicks: inputs.length,
+    });
+    expect(response.json()).toEqual({ error: 'replay-invalid' });
+  });
+
+  it('rejects a reused session', async () => {
+    const session = await newSession();
+    const inputs = playUntilHit(session.seed);
+    now += simMs(inputs.length) + 2000;
+    const body = { sessionId: session.sessionId, inputs: encodeRle(inputs), claimedTicks: inputs.length };
+    expect((await submit(body)).statusCode).toBe(200);
+    const second = await submit(body);
+    expect(second.statusCode).toBe(409);
+    expect(second.json()).toEqual({ error: 'session-used' });
+  });
+
+  it('lets only one of two concurrent submissions through', async () => {
+    const session = await newSession();
+    const inputs = playUntilHit(session.seed);
+    now += simMs(inputs.length) + 2000;
+    const body = { sessionId: session.sessionId, inputs: encodeRle(inputs), claimedTicks: inputs.length };
+    const results = await Promise.all([submit(body), submit(body), submit(body)]);
+    expect(results.map((r) => r.statusCode).sort()).toEqual([200, 409, 409]);
+    expect(db.select().from(runs).all()).toHaveLength(1);
+  });
+
+  it('rejects an unknown session', async () => {
+    const response = await submit({ sessionId: 'nope', inputs: [[0, 10]], claimedTicks: 10 });
+    expect(response.statusCode).toBe(404);
+    expect(response.json()).toEqual({ error: 'session-not-found' });
+  });
+
+  it('rejects an expired session', async () => {
+    const session = await newSession();
+    const inputs = playUntilHit(session.seed);
+    now += LIMITS.sessionTtlMs + 1;
+    const response = await submit({
+      sessionId: session.sessionId,
+      inputs: encodeRle(inputs),
+      claimedTicks: inputs.length,
+    });
+    expect(response.statusCode).toBe(410);
+    expect(response.json()).toEqual({ error: 'session-expired' });
+  });
+
+  it('rejects a session issued for another ruleset version', async () => {
+    const session = await newSession();
+    db.update(sessions).set({ rulesetVersion: RULESET_VERSION + 1 }).run();
+    const inputs = playUntilHit(session.seed);
+    now += simMs(inputs.length) + 2000;
+    const response = await submit({
+      sessionId: session.sessionId,
+      inputs: encodeRle(inputs),
+      claimedTicks: inputs.length,
+    });
+    expect(response.json()).toEqual({ error: 'version-mismatch' });
+  });
+
+  it('rejects a submission faster than the simulated time', async () => {
+    const session = await newSession();
+    const inputs = playUntilHit(session.seed);
+    now += simMs(inputs.length) - LIMITS.minElapsedToleranceMs - 500;
+    const response = await submit({
+      sessionId: session.sessionId,
+      inputs: encodeRle(inputs),
+      claimedTicks: inputs.length,
+    });
+    expect(response.json()).toEqual({ error: 'too-fast' });
+  });
+
+  it('rejects a submission slower than simulated time + pause allowance + slack', async () => {
+    const session = await newSession();
+    const inputs = playUntilHit(session.seed);
+    now += simMs(inputs.length) + CONFIG.pause.allowanceMs + LIMITS.maxElapsedSlackMs + 1000;
+    const response = await submit({
+      sessionId: session.sessionId,
+      inputs: encodeRle(inputs),
+      claimedTicks: inputs.length,
+    });
+    expect(response.json()).toEqual({ error: 'too-slow' });
+  });
+
+  it('accepts a legitimate run that used the whole pause allowance', async () => {
+    const session = await newSession();
+    const inputs = playUntilHit(session.seed);
+    now += simMs(inputs.length) + CONFIG.pause.allowanceMs + 3000;
+    const response = await submit({
+      sessionId: session.sessionId,
+      inputs: encodeRle(inputs),
+      claimedTicks: inputs.length,
+    });
+    expect(response.statusCode).toBe(200);
+  });
+
+  it('keeps the session usable after a rejected submission', async () => {
+    const session = await newSession();
+    const inputs = playUntilHit(session.seed);
+    now += simMs(inputs.length) + 2000;
+    const bad = await submit({
+      sessionId: session.sessionId,
+      inputs: encodeRle(inputs.slice(0, -1)),
+      claimedTicks: inputs.length - 1,
+    });
+    expect(bad.statusCode).toBe(422);
+    const good = await submit({
+      sessionId: session.sessionId,
+      inputs: encodeRle(inputs),
+      claimedTicks: inputs.length,
+    });
+    expect(good.statusCode).toBe(200);
+  });
+
+  it.each([
+    ['missing inputs', { sessionId: 'x', claimedTicks: 1 }],
+    ['empty inputs', { sessionId: 'x', inputs: [], claimedTicks: 1 }],
+    ['input out of range', { sessionId: 'x', inputs: [[16, 1]], claimedTicks: 1 }],
+    ['zero-length run', { sessionId: 'x', inputs: [[0, 0]], claimedTicks: 1 }],
+    ['fractional run', { sessionId: 'x', inputs: [[0, 1.5]], claimedTicks: 1 }],
+    ['too long', { sessionId: 'x', inputs: [[0, CONFIG.maxTicks + 1]], claimedTicks: 1 }],
+    ['bad nickname', { sessionId: 'x', inputs: [[0, 1]], claimedTicks: 1, nickname: '<script>' }],
+  ])('rejects a malformed body: %s', async (_name, payload) => {
+    const response = await app.inject({ method: 'POST', url: '/api/runs', payload });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({ error: 'bad-request' });
+  });
+});
+
+describe('PUT /api/runs/:id/nickname', () => {
+  const put = (runId: number, sessionId: string, nickname: string) =>
+    app.inject({ method: 'PUT', url: `/api/runs/${runId}/nickname`, payload: { sessionId, nickname } });
+
+  it('attaches a nickname once, using the sessionId as proof', async () => {
+    const run = await playAndSubmit();
+    expect((await rankings()).entries).toHaveLength(0);
+
+    const response = await put(run.runId, run.sessionId, '  새  이름 ');
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({ runId: run.runId, rank: 1 });
+    expect((await rankings()).entries[0]).toMatchObject({ nickname: '새 이름', runId: run.runId });
+  });
+
+  it('rejects a wrong sessionId', async () => {
+    const run = await playAndSubmit();
+    const other = await newSession();
+    const response = await put(run.runId, other.sessionId, 'thief');
+    expect(response.statusCode).toBe(403);
+    expect((await rankings()).entries).toHaveLength(0);
+  });
+
+  it('does not reveal whether a run exists', async () => {
+    const response = await put(9999, 'whatever', 'someone');
+    expect(response.statusCode).toBe(403);
+  });
+
+  it('rejects attaching a nickname twice', async () => {
+    const run = await playAndSubmit();
+    expect((await put(run.runId, run.sessionId, 'first')).statusCode).toBe(200);
+    const second = await put(run.runId, run.sessionId, 'second');
+    expect(second.statusCode).toBe(409);
+    expect((await rankings()).entries[0]?.nickname).toBe('first');
+  });
+
+  it('rejects renaming a run submitted with a nickname', async () => {
+    const run = await playAndSubmit('original');
+    expect((await put(run.runId, run.sessionId, 'changed')).statusCode).toBe(409);
+  });
+
+  it.each(['a', 'x'.repeat(13), 'bad<name>', '   '])('rejects invalid nickname %j', async (nickname) => {
+    const run = await playAndSubmit();
+    expect((await put(run.runId, run.sessionId, nickname)).statusCode).toBe(400);
+  });
+});
+
+describe('GET /api/rankings', () => {
+  /** 검증을 거치지 않고 기록을 직접 넣는다 (정렬·필터 테스트용). */
+  function insertRun(values: { nickname: string | null; ticks: number; createdAt: number; hidden?: boolean; version?: number }): number {
+    const id = `s${Math.random()}`;
+    db.insert(sessions).values({ id, seed: 1, rulesetVersion: RULESET_VERSION, createdAt: 0, usedAt: 1 }).run();
+    const result = db
+      .insert(runs)
+      .values({
+        sessionId: id,
+        nickname: values.nickname,
+        ticks: values.ticks,
+        rulesetVersion: values.version ?? RULESET_VERSION,
+        inputs: '[[0,1]]',
+        hidden: values.hidden ?? false,
+        createdAt: values.createdAt,
+      })
+      .run();
+    return Number(result.lastInsertRowid);
+  }
+
+  it('shows the best run per nickname, ties broken by earlier submission', async () => {
+    insertRun({ nickname: 'A', ticks: 100, createdAt: 10 });
+    const bestA = insertRun({ nickname: 'A', ticks: 500, createdAt: 20 });
+    insertRun({ nickname: 'A', ticks: 300, createdAt: 30 });
+    const late = insertRun({ nickname: 'Late', ticks: 500, createdAt: 40 });
+    const top = insertRun({ nickname: 'Top', ticks: 900, createdAt: 50 });
+
+    const { entries, rulesetVersion } = await rankings();
+    expect(rulesetVersion).toBe(RULESET_VERSION);
+    expect(entries.map((e) => [e.rank, e.nickname, e.runId, e.ticks])).toEqual([
+      [1, 'Top', top, 900],
+      [2, 'A', bestA, 500],
+      [3, 'Late', late, 500],
+    ]);
+  });
+
+  it('excludes runs without a nickname, hidden runs and other ruleset versions', async () => {
+    insertRun({ nickname: null, ticks: 999, createdAt: 1 });
+    insertRun({ nickname: 'Cheater', ticks: 999, createdAt: 2, hidden: true });
+    insertRun({ nickname: 'Old', ticks: 999, createdAt: 3, version: RULESET_VERSION + 1 });
+    insertRun({ nickname: 'Visible', ticks: 10, createdAt: 4 });
+    expect((await rankings()).entries.map((e) => e.nickname)).toEqual(['Visible']);
+  });
+
+  it('limits the list to the top 100', async () => {
+    for (let i = 0; i < 105; i++) insertRun({ nickname: `p${i}`, ticks: 1000 - i, createdAt: i });
+    const { entries } = await rankings();
+    expect(entries).toHaveLength(LIMITS.rankingSize);
+    expect(entries.at(-1)).toMatchObject({ rank: 100, nickname: 'p99' });
+  });
+
+  it('reports the rank of a new run among other nicknames', async () => {
+    insertRun({ nickname: 'God', ticks: CONFIG.maxTicks, createdAt: 1 });
+    insertRun({ nickname: 'God', ticks: CONFIG.maxTicks - 1, createdAt: 2 });
+    insertRun({ nickname: 'Hidden', ticks: CONFIG.maxTicks, createdAt: 3, hidden: true });
+    insertRun({ nickname: 'Low', ticks: 1, createdAt: 4 });
+    const run = await playAndSubmit('Me');
+    expect(run.rank).toBe(2);
+  });
+});
+
+describe('GET /api/runs/:id/replay', () => {
+  it('returns seed, inputs and ruleset version that reproduce the run', async () => {
+    const run = await playAndSubmit('replayer', 9);
+    const response = await app.inject({ method: 'GET', url: `/api/runs/${run.runId}/replay` });
+    expect(response.statusCode).toBe(200);
+    const replay = response.json();
+    expect(replay).toMatchObject({ runId: run.runId, nickname: 'replayer', ticks: run.ticks, rulesetVersion: RULESET_VERSION });
+    expect(replay.sessionId).toBeUndefined();
+    expect(playUntilHit(replay.seed, 9)).toHaveLength(run.ticks);
+  });
+
+  it('hides hidden runs and unknown ids', async () => {
+    const run = await playAndSubmit('gone');
+    db.update(runs).set({ hidden: true }).run();
+    expect((await app.inject({ method: 'GET', url: `/api/runs/${run.runId}/replay` })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'GET', url: '/api/runs/12345/replay' })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'GET', url: '/api/runs/abc/replay' })).statusCode).toBe(400);
+  });
+});
+
+describe('cleanup', () => {
+  it('removes expired unused sessions and old runs without a nickname', async () => {
+    const unused = await newSession();
+    const anonymous = await playAndSubmit();
+    const named = await playAndSubmit('keeper');
+    now += LIMITS.anonymousRunTtlMs + 1;
+    const fresh = await newSession();
+    app.service.cleanup();
+
+    const sessionIds = db.select().from(sessions).all().map((s) => s.id);
+    expect(sessionIds).not.toContain(unused.sessionId);
+    expect(sessionIds).toContain(fresh.sessionId);
+    const runIds = db.select().from(runs).all().map((r) => r.id);
+    expect(runIds).toEqual([named.runId]);
+    expect(runIds).not.toContain(anonymous.runId);
+  });
+});
+
+describe('rate limiting', () => {
+  it('limits session creation per IP', async () => {
+    const limited = await buildApp({ db, now: () => now });
+    const codes: number[] = [];
+    for (let i = 0; i < 32; i++) {
+      codes.push((await limited.inject({ method: 'POST', url: '/api/sessions' })).statusCode);
+    }
+    await limited.close();
+    expect(codes.filter((c) => c === 200)).toHaveLength(30);
+    expect(codes.at(-1)).toBe(429);
+  });
+});

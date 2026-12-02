@@ -1,0 +1,64 @@
+/** web과 공유하는 API 응답 타입. 타입만 둔다 (런타임 코드 없음). */
+import type { InputRle } from '@game/core';
+
+export interface SessionResponse {
+  sessionId: string;
+  seed: number;
+  rulesetVersion: number;
+}
+
+export interface SubmitRunRequest {
+  sessionId: string;
+  inputs: InputRle;
+  claimedTicks: number;
+  nickname?: string;
+}
+
+export interface RunResponse {
+  runId: number;
+  ticks: number;
+  /** 이 기록이 현재 랭킹에서 차지하는 순위 (1부터). */
+  rank: number;
+}
+
+export interface RankingEntry {
+  rank: number;
+  runId: number;
+  nickname: string;
+  ticks: number;
+  createdAt: number;
+}
+
+export interface RankingsResponse {
+  rulesetVersion: number;
+  entries: RankingEntry[];
+}
+
+export interface ReplayResponse {
+  runId: number;
+  nickname: string | null;
+  ticks: number;
+  rulesetVersion: number;
+  seed: number;
+  inputs: InputRle;
+}
+
+export type ApiErrorCode =
+  | 'bad-request'
+  | 'not-found'
+  | 'rate-limited'
+  | 'session-not-found'
+  | 'session-used'
+  | 'session-expired'
+  | 'version-mismatch'
+  | 'ticks-mismatch'
+  | 'too-fast'
+  | 'too-slow'
+  | 'replay-invalid'
+  | 'nickname-forbidden'
+  | 'nickname-already-set'
+  | 'internal';
+
+export interface ApiError {
+  error: ApiErrorCode;
+}
