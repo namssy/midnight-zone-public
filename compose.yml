@@ -1,0 +1,26 @@
+# 배포용. 저장소 폴더에서 `docker compose up -d --build`로 띄운다.
+# 호스트 포트는 열지 않는다. 리버스 프록시가 같은 Docker 네트워크에서
+# 컨테이너 이름으로 닿는다: http://midnight-zone:3000
+#
+# 배포 환경마다 다른 값은 이 폴더의 .env 파일에 둔다 (저장소에 올리지 않는다):
+#   PROXY_NETWORK=리버스 프록시 컨테이너가 속한 Docker 네트워크 이름   (필수)
+#   DATA_DIR=SQLite DB를 둘 호스트 폴더                              (기본 ./data)
+services:
+  midnight-zone:
+    build: .
+    image: midnight-zone:latest
+    container_name: midnight-zone
+    restart: unless-stopped
+    environment:
+      # 앞에 있는 리버스 프록시의 단계 수. 레이트리밋이 실제 접속 IP 기준으로 걸리게 한다.
+      TRUST_PROXY: "1"
+    volumes:
+      # 컨테이너 안의 node 사용자(uid 1000)가 쓸 수 있는 폴더여야 한다.
+      - ${DATA_DIR:-./data}:/data
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:?.env 파일에 PROXY_NETWORK를 지정하세요}
