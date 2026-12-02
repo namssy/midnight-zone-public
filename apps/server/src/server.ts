@@ -8,11 +8,20 @@ const port = Number(process.env.PORT ?? 3000);
 const host = process.env.HOST ?? '0.0.0.0';
 const dbPath = resolve(process.env.DB_PATH ?? './data/game.db');
 
+/** TRUST_PROXY: 비었거나 'false'면 0, 'true'면 1단계, 숫자면 그 단계 수. */
+function trustProxyHops(value: string | undefined): number {
+  if (value === undefined || value === '' || value === 'false') return 0;
+  if (value === 'true') return 1;
+  const hops = Number(value);
+  if (!Number.isInteger(hops) || hops < 0) throw new Error(`TRUST_PROXY 값이 올바르지 않습니다: ${value}`);
+  return hops;
+}
+
 const app = await buildApp({
   db: openDb(dbPath),
   webDist: process.env.WEB_DIST ?? DEFAULT_WEB_DIST,
-  // 리버스 프록시 뒤에서만 켠다. 직접 노출된 상태에서 켜면 IP를 속일 수 있다.
-  trustProxy: process.env.TRUST_PROXY === 'true',
+  // 리버스 프록시 뒤에서만 켠다 (프록시 단계 수). 직접 노출된 상태에서 켜면 IP를 속일 수 있다.
+  trustProxyHops: trustProxyHops(process.env.TRUST_PROXY),
   logger: true,
 });
 

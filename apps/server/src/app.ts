@@ -13,8 +13,11 @@ export interface AppOptions {
   now?: () => number;
   /** 웹 빌드 결과물 폴더. 있으면 정적 파일로 함께 제공한다. */
   webDist?: string | undefined;
-  /** 리버스 프록시 뒤에서 실제 클라이언트 IP를 쓰려면 true. */
-  trustProxy?: boolean;
+  /**
+   * 앞에 있는 리버스 프록시의 단계 수. 0이면 프록시를 믿지 않는다.
+   * 단계 수만큼만 X-Forwarded-For를 믿으므로, 클라이언트가 헤더에 넣어 보낸 가짜 IP는 무시된다.
+   */
+  trustProxyHops?: number;
   /** 테스트에서는 끈다. */
   rateLimit?: boolean;
   logger?: boolean;
@@ -53,9 +56,11 @@ const nicknameBodySchema = z.object({ sessionId: sessionIdSchema, nickname: nick
 const runIdParamsSchema = z.object({ id: z.coerce.number().int().positive() });
 
 export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
+  const hops = options.trustProxyHops ?? 0;
   const app = Fastify({
     logger: options.logger ?? false,
-    trustProxy: options.trustProxy ?? false,
+    // 소켓에서부터 세어 앞의 hops단계까지만 프록시로 믿는다.
+    trustProxy: hops > 0 ? (_address: string, hop: number) => hop < hops : false,
     bodyLimit: 1024 * 1024,
   });
   const service = new GameService(options.db, options.now);

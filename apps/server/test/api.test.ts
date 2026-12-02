@@ -425,4 +425,18 @@ describe('rate limiting', () => {
     expect(codes.filter((c) => c === 200)).toHaveLength(30);
     expect(codes.at(-1)).toBe(429);
   });
+
+  it('keys the limit on the proxy-reported client IP and ignores spoofed X-Forwarded-For entries', async () => {
+    const proxied = await buildApp({ db, now: () => now, trustProxyHops: 1 });
+    const request = (forwardedFor: string) =>
+      proxied.inject({ method: 'POST', url: '/api/sessions', headers: { 'x-forwarded-for': forwardedFor } });
+    // 프록시는 실제 접속 IP를 맨 뒤에 덧붙인다. 앞부분은 클라이언트가 마음대로 넣을 수 있다.
+    for (let i = 0; i < 30; i++) {
+      expect((await request(`10.0.0.${i}, 203.0.113.7`)).statusCode).toBe(200);
+    }
+    expect((await request('10.9.9.9, 203.0.113.7')).statusCode).toBe(429);
+    // 다른 실제 IP는 영향을 받지 않는다.
+    expect((await request('203.0.113.8')).statusCode).toBe(200);
+    await proxied.close();
+  });
 });
