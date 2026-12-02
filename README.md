@@ -102,6 +102,7 @@ docs/design.md         설계 문서
 Dockerfile, compose.yml  배포용 이미지와 실행 설정
 assets/sprites/        도트 스프라이트 (PNG)
 assets/fonts/          한글 도트 글꼴 Galmuri11
+assets/music/          배경음악 (Suno AI 생성, 아직 게임에 연결하지 않음)
 tools/gen_sprites.py   스프라이트 생성 스크립트
 ```
 
@@ -152,6 +153,7 @@ python3 tools/gen_sprites.py
 ## 남은 일
 
 - 화면 디자인 반영: 글꼴(Galmuri11), 색, 패널 모양이 아직 임시다. `burst.png`(피격 연출), `bubble.png`, 아이콘도 아직 게임에 연결되지 않았다
+- 배경음악 연결: [`assets/music/`](assets/music/README.md)의 2곡을 재생, 반복, 음소거 설정과 함께 게임에 붙인다
 - 실제 휴대폰에서 조이스틱 조작감과 작은 탄의 가독성 확인 (지금까지는 모바일 에뮬레이션으로만 확인했다)
 - 사람이 플레이해 보고 난이도 수치 조정 (지금 수치는 봇 측정으로만 확인했다)
 
@@ -160,3 +162,5 @@ python3 tools/gen_sprites.py
 코드와 도트 이미지는 [MIT](LICENSE)다.
 
 글꼴 Galmuri11은 별도 라이선스(SIL Open Font License 1.1)를 따른다. 전문은 [`assets/fonts/Galmuri-LICENSE.txt`](assets/fonts/Galmuri-LICENSE.txt)에 있다.
+
+배경음악(`assets/music/`)은 Suno AI(Pro 요금제)로 만든 곡이라 MIT의 대상이 아니고 Suno 이용 약관을 따른다. 자세한 내용은 [`assets/music/README.md`](assets/music/README.md)에 있다.
