@@ -100,3 +100,9 @@ python3 tools/gen_sprites.py
 - 구현 마무리, 도트 이미지와 글꼴을 게임에 연결
 - Dockerfile 작성
 - 배포할 NAS의 CPU 아키텍처 확인
+
+## 라이선스
+
+코드와 도트 이미지는 [MIT](LICENSE)다.
+
+글꼴 Galmuri11은 별도 라이선스(SIL Open Font License 1.1)를 따른다. 전문은 [`assets/fonts/Galmuri-LICENSE.txt`](assets/fonts/Galmuri-LICENSE.txt)에 있다.
