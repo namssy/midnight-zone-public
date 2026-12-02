@@ -18,7 +18,7 @@ export class TitleScene extends Phaser.Scene {
   create(): void {
     setupStage(this);
     this.events.once('shutdown', clearPanel);
-    music.play('menu');
+    music.play('calm');
     this.render(false);
 
     listen(this, 'keydown', (event) => {

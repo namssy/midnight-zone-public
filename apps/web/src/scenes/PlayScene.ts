@@ -86,7 +86,8 @@ export class PlayScene extends Phaser.Scene {
       },
     );
 
-    music.play('play', { restart: true });
+    // 잔잔한 곡으로 시작한다. 타이틀에서 넘어왔으면 끊지 않고 이어진다.
+    music.play('calm');
     hud.show('', 'Ⅱ');
     hud.set(formatSeconds(0), 0);
     hud.onButton(this, () => this.togglePause());
@@ -184,6 +185,8 @@ export class PlayScene extends Phaser.Scene {
       if (this.state.dead) break;
     }
     hud.set(formatSeconds(this.state.tick), this.state.bullets.length);
+    // 판이 어려워지면 빠른 곡으로 넘어간다.
+    if (!this.state.dead) music.playForTick(this.state.tick);
   }
 
   /** core가 돌려준 사건 목록으로 효과음과 연출을 낸다 (상태를 비교해 추측하지 않는다). */

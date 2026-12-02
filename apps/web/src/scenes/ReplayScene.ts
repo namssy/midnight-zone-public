@@ -80,7 +80,7 @@ export class ReplayScene extends Phaser.Scene {
     this.drift = 0;
     this.clock.reset();
     this.playing = true;
-    music.play('play', { restart: true });
+    music.play('calm');
     clearPanel();
     this.replay = replay;
   }
@@ -107,6 +107,7 @@ export class ReplayScene extends Phaser.Scene {
       const ticks = this.clock.advance(delta);
       for (let i = 0; i < ticks && this.playing; i++) this.stepOnce();
       hud.set(formatSeconds(this.state.tick), this.state.bullets.length);
+      if (this.playing) music.playForTick(this.state.tick);
     } else if (this.state.dead) {
       this.drift += (delta / TICK_MS) * DYING_SPEED;
     }

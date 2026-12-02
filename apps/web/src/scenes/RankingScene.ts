@@ -27,7 +27,7 @@ export class RankingScene extends Phaser.Scene {
     listen(this, 'keydown', (event) => {
       if (event.code === 'Escape') this.scene.start('title');
     });
-    music.play('menu');
+    music.play('calm');
     this.fetchRankings();
   }
 
