@@ -110,7 +110,8 @@ export class PlayScene extends Phaser.Scene {
     const now = performance.now();
     const delta = now - this.lastFrameAt;
     this.lastFrameAt = now;
-    this.view.updateEffects(delta);
+    // 일시정지와 재개 카운트다운 동안에는 연출 시간도 멈춘다.
+    if (this.phase !== 'paused' && this.phase !== 'countdown') this.view.updateEffects(delta);
 
     switch (this.phase) {
       case 'ready':

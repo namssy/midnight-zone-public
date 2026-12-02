@@ -3,22 +3,26 @@
  */
 import { BULLET_FAST, CONFIG, type GameState } from '@game/core';
 import type Phaser from 'phaser';
+import { SubPose } from '../logic/subPose.ts';
 import backgroundUrl from '../../../../assets/sprites/bg.png';
-import submarineUrl from '../../../../assets/sprites/sub.png';
+import directionsUrl from '../../../../assets/sprites/sub_directions.png';
+import turnUrl from '../../../../assets/sprites/sub_turn.png';
 import planktonUrl from '../../../../assets/sprites/plankton.png';
 import urchinUrl from '../../../../assets/sprites/urchin.png';
 
 /** 캔버스 해상도 배율. 논리 좌표(640×480)는 그대로 두고 카메라 줌으로 맞춘다. */
 export const RENDER_SCALE = 2;
 
-const SUBMARINE = 'deep-sea-submarine';
+// 잠수정 시트 두 장 (설계 7.3절). 프레임은 25×25, 흰 조종석 점이 가운데 픽셀 (12, 12)에 있어
+// 원점 (0.5, 0.5)가 그대로 피격 중심이다.
+const SUB_TURN = 'deep-sea-submarine-turn';
+const SUB_DIRECTIONS = 'deep-sea-submarine-directions';
+const SUB_FRAME = 25;
+const TURN_COLUMNS = 5;
+const DIRECTION_COLUMNS = 8;
 const BACKGROUND = 'deep-sea-background';
 const PLANKTON = 'deep-sea-plankton';
 const URCHIN = 'deep-sea-urchin';
-const SUB_SIZE = 16;
-// 두 프레임의 흰 조종석 픽셀 (11, 7)의 중심.
-const COCKPIT_X = 11.5;
-const COCKPIT_Y = 7.5;
 
 const COLORS = {
   star: 0x8d95b8,
@@ -43,12 +47,14 @@ export class GameView {
   private readonly plankton?: Phaser.GameObjects.Blitter;
   private readonly urchins?: Phaser.GameObjects.Blitter;
   private lastDrawnState?: GameState;
+  private readonly pose = new SubPose();
   private sparks: Spark[] = [];
 
   static preload(scene: Phaser.Scene): void {
-    if (scene.textures.exists(SUBMARINE)) return;
+    if (scene.textures.exists(SUB_TURN)) return;
     scene.load.image(BACKGROUND, backgroundUrl);
-    scene.load.spritesheet(SUBMARINE, submarineUrl, { frameWidth: SUB_SIZE, frameHeight: SUB_SIZE });
+    scene.load.spritesheet(SUB_TURN, turnUrl, { frameWidth: SUB_FRAME, frameHeight: SUB_FRAME });
+    scene.load.spritesheet(SUB_DIRECTIONS, directionsUrl, { frameWidth: SUB_FRAME, frameHeight: SUB_FRAME });
     scene.load.spritesheet(PLANKTON, planktonUrl, { frameWidth: 8, frameHeight: 8 });
     scene.load.spritesheet(URCHIN, urchinUrl, { frameWidth: 12, frameHeight: 12 });
   }
@@ -60,9 +66,8 @@ export class GameView {
       this.plankton = scene.add.blitter(0, 0, PLANKTON);
       this.urchins = scene.add.blitter(0, 0, URCHIN);
     }
-    if (scene.textures.exists(SUBMARINE)) {
-      this.submarine = scene.add.sprite(0, 0, SUBMARINE, 0)
-        .setOrigin(COCKPIT_X / SUB_SIZE, COCKPIT_Y / SUB_SIZE);
+    if (scene.textures.exists(SUB_TURN) && scene.textures.exists(SUB_DIRECTIONS)) {
+      this.submarine = scene.add.sprite(0, 0, SUB_DIRECTIONS, 0).setOrigin(0.5);
     }
   }
 
@@ -96,18 +101,20 @@ export class GameView {
     if (this.submarine) {
       const { x, y } = state.player;
       if (state !== this.lastDrawnState) {
-        this.submarine.setRotation(0);
+        // 새 판은 오른쪽을 본다.
+        this.pose.reset();
         this.lastDrawnState = state;
       } else {
-        const dx = x - this.submarine.x;
-        const dy = y - this.submarine.y;
-        // 원본 스프라이트의 선수는 오른쪽을 향한다. 정지 중에는 각도를 유지한다.
-        if (dx !== 0 || dy !== 0) this.submarine.setRotation(Math.atan2(dy, dx));
+        // 입력이 아니라 실제로 움직인 양으로 판단한다 (벽에 막히면 돌지 않는다).
+        this.pose.move(x - this.submarine.x, y - this.submarine.y);
       }
-      // 이동과 회전의 기준점은 모두 조종석이다.
+      const { sheet, column } = this.pose.frame();
+      // 프로펠러 프레임(행)은 회전과 독립적으로 틱에 맞춰 돈다.
+      const row = Math.floor(state.tick / 6) % 2;
+      const columns = sheet === 'turn' ? TURN_COLUMNS : DIRECTION_COLUMNS;
       this.submarine.setVisible(showPlayer)
         .setPosition(x, y)
-        .setFrame(Math.floor(state.tick / 6) % 2);
+        .setTexture(sheet === 'turn' ? SUB_TURN : SUB_DIRECTIONS, row * columns + column);
     } else if (showPlayer) {
       const { x, y } = state.player;
       g.fillStyle(COLORS.player, 0.35);
@@ -139,7 +146,9 @@ export class GameView {
     }
   }
 
+  /** 연출 시간을 진행한다. 일시정지 중에는 부르지 않는다 (회전 연출도 함께 멈춘다). */
   updateEffects(deltaMs: number): void {
+    this.pose.advance(deltaMs);
     for (const s of this.sparks) {
       s.x += s.vx * deltaMs;
       s.y += s.vy * deltaMs;
