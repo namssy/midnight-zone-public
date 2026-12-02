@@ -14,10 +14,10 @@ import intenseUrl from '../../../assets/music/pixel_survival.m4a';
 export type Track = 'calm' | 'intense';
 
 /**
- * 이 틱부터 빠른 곡으로 넘어간다 (20초: 화면 위 목표 탄 수가 24 → 40으로 늘어난 시점).
+ * 이 틱부터 빠른 곡으로 넘어간다 (60초: 화면 위 목표 탄 수가 24 → 72로 늘어난 시점).
  * 표시용 수치라 core 규칙과 무관하다. 바꿔도 리플레이와 규칙 버전에 영향이 없다.
  */
-export const INTENSE_FROM_TICK = 20 * TICK_RATE;
+export const INTENSE_FROM_TICK = 60 * TICK_RATE;
 const CROSSFADE_MS = 1500;
 
 const URLS: Record<Track, string> = { calm: calmUrl, intense: intenseUrl };
