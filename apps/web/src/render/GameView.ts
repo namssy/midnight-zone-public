@@ -42,6 +42,7 @@ export class GameView {
   private readonly submarine?: Phaser.GameObjects.Sprite;
   private readonly plankton?: Phaser.GameObjects.Blitter;
   private readonly urchins?: Phaser.GameObjects.Blitter;
+  private lastDrawnState?: GameState;
   private sparks: Spark[] = [];
 
   static preload(scene: Phaser.Scene): void {
@@ -93,9 +94,19 @@ export class GameView {
     }
 
     if (this.submarine) {
-      // 프레임 기준점이 조종석에 있으므로 코어 좌표가 그대로 피격 중심이다.
+      const { x, y } = state.player;
+      if (state !== this.lastDrawnState) {
+        this.submarine.setRotation(0);
+        this.lastDrawnState = state;
+      } else {
+        const dx = x - this.submarine.x;
+        const dy = y - this.submarine.y;
+        // 원본 스프라이트의 선수는 오른쪽을 향한다. 정지 중에는 각도를 유지한다.
+        if (dx !== 0 || dy !== 0) this.submarine.setRotation(Math.atan2(dy, dx));
+      }
+      // 이동과 회전의 기준점은 모두 조종석이다.
       this.submarine.setVisible(showPlayer)
-        .setPosition(state.player.x, state.player.y)
+        .setPosition(x, y)
         .setFrame(Math.floor(state.tick / 6) % 2);
     } else if (showPlayer) {
       const { x, y } = state.player;
