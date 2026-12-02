@@ -7,3 +7,6 @@ data/
 *.db-shm
 .env
 .DS_Store
+.playwright-mcp/
+# 공개하지 않는 메모 (배포 환경 등)
+docs/private/
