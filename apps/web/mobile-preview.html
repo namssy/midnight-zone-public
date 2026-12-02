@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Midnight Zone · 모바일 플레이 시안</title>
+    <link rel="stylesheet" href="/src/mobile-preview.css" />
+  </head>
+  <body>
+    <main class="phone" aria-label="모바일 플레이 시안">
+      <header class="hud">
+        <div><span class="label">생존 시간</span><strong id="time">0.00</strong><span class="unit">초</span></div>
+        <div class="count"><span class="label">장애물</span><strong id="count">0</strong></div>
+        <button id="pause" type="button" aria-label="일시정지" disabled></button>
+      </header>
+      <section class="arena" aria-label="경기장">
+        <div id="preview-game"></div>
+        <div id="overlay" hidden>
+          <strong id="message"></strong>
+          <button id="continue" type="button"></button>
+        </div>
+      </section>
+      <section class="controls" aria-label="이동 조작">
+        <div id="pad" aria-label="8방향 조이스틱">
+          <div class="ring"><div id="knob"></div></div>
+        </div>
+        <p>조이스틱을 밀어 이동</p>
+      </section>
+    </main>
+    <script type="module" src="/src/mobile-preview.ts"></script>
+  </body>
+</html>
