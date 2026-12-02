@@ -4,9 +4,9 @@
 
 고전 탄막 회피 게임의 장르와 핵심 규칙만 따르는 오리지널 게임이다. 이름과 그래픽은 새로 만들었다.
 
-> **현재 상태: 구현 중.** 설계 문서, 화면 디자인, 도트 이미지가 있고 `packages/core`, `apps/web`, `apps/server`를 만들고 있다. 아직 도트 이미지가 게임에 연결되지 않았고 Dockerfile도 없다.
+> **현재 상태: 플레이 가능.** 플레이, 기록 제출과 서버 검증, 랭킹, 리플레이, 일시정지, 모바일 조이스틱이 동작하고 Docker로 배포할 수 있다. 화면의 글자와 패널은 아직 임시 모양이다 (아래 "남은 일").
 
-## 특징 (계획)
+## 특징
 
 - 브라우저에서 바로 플레이. PC는 방향키, 모바일은 가상 조이스틱
 - 공개 온라인 랭킹. 서버가 리플레이를 다시 돌려 검증하므로 점수 숫자를 조작해 올릴 수 없다
@@ -30,7 +30,7 @@ apps/web        Phaser 4 + Vite. core 상태를 그리고 입력을 모은다
 apps/server     Fastify + SQLite(Drizzle). 세션 발급, 리플레이 검증, 랭킹 API
 ```
 
-배포는 Docker 컨테이너 하나로 할 계획이다. 서버가 웹 빌드 결과물도 함께 제공한다.
+배포는 Docker 컨테이너 하나로 한다. 서버가 웹 빌드 결과물도 함께 제공한다.
 
 ## 실행
 
@@ -44,10 +44,62 @@ pnpm typecheck
 pnpm build
 ```
 
+`pnpm dev`는 API 서버(3000번 포트)와 Vite 개발 서버를 함께 띄운다. 브라우저에서는 Vite가 알려 주는 주소를 연다. 개발용 DB는 `apps/server/data/game.db`에 생긴다.
+
+### 서버 환경 변수
+
+| 이름 | 기본값 | 내용 |
+|---|---|---|
+| `PORT`, `HOST` | `3000`, `0.0.0.0` | 듣는 주소 |
+| `DB_PATH` | `./data/game.db` | SQLite 파일. 없으면 만들고 마이그레이션을 적용한다 |
+| `WEB_DIST` | `apps/web/dist` | 함께 제공할 웹 빌드 폴더 |
+| `TRUST_PROXY` | 꺼짐 | 앞에 있는 리버스 프록시의 단계 수 (`1` 등). 그 단계까지만 `X-Forwarded-For`를 믿는다. 프록시 없이 직접 노출할 때는 켜지 않는다 |
+
+### 결정론 확인과 난이도 측정
+
+```sh
+# 처음 한 번: 브라우저 세 개를 내려받는다
+pnpm --filter @game/core exec playwright install chromium firefox webkit
+
+pnpm --filter @game/core determinism   # Node, Chromium, Firefox, WebKit의 리플레이 결과가 같은지 확인
+pnpm --filter @game/core balance       # 전략별(가만히, 빙빙 돌기, 회피 봇) 생존 시간 분포
+```
+
+게임 규칙이나 수치(`packages/core/src/config.ts`)를 바꾸면 이전 리플레이가 재현되지 않는다. `RULESET_VERSION`을 올리고 `UPDATE_GOLDEN=1 pnpm --filter @game/core test`로 골든 리플레이를 다시 만든다. 랭킹은 규칙 버전별로 나뉜다.
+
+## 배포
+
+리버스 프록시(HTTPS 종료)가 이미 있는 Docker 호스트를 기준으로 한다. 컨테이너는 호스트 포트를 열지 않고, 프록시의 Docker 네트워크에 붙어 `http://midnight-zone:3000`으로 연결된다.
+
+better-sqlite3가 네이티브 모듈이라 **실행할 기기와 같은 CPU 아키텍처에서 이미지를 빌드**한다. 가장 간단한 방법은 배포할 기기에서 직접 빌드하는 것이다.
+
+```sh
+# 배포할 기기에서, 저장소 폴더 안
+echo "PROXY_NETWORK=<리버스 프록시 컨테이너가 속한 Docker 네트워크 이름>" > .env
+mkdir -p data
+docker compose up -d --build
+```
+
+- 기록은 `./data/game.db`에 남는다 (`.env`의 `DATA_DIR`로 바꿀 수 있다). 컨테이너 안의 사용자는 uid 1000이므로 이 폴더를 uid 1000이 쓸 수 있어야 한다.
+- 리버스 프록시에서 도메인을 `midnight-zone:3000`(HTTP)으로 넘기고 HTTPS를 강제한다. 프록시가 한 단계라는 전제로 `TRUST_PROXY=1`이 설정되어 있다. 프록시가 더 있으면 `compose.yml`의 값을 단계 수에 맞춘다.
+- 새 버전은 소스를 갱신한 뒤 같은 명령(`docker compose up -d --build`)으로 올린다. `restart: unless-stopped`라 재부팅 뒤에도 다시 뜬다.
+
+### 기록 관리
+
+부적절한 닉네임이나 부정 기록은 컨테이너 안의 관리 CLI로 숨긴다. 숨긴 기록은 랭킹과 리플레이에서 빠진다.
+
+```sh
+docker exec midnight-zone node dist/cli.js list                  # 기록 목록 (--limit N, --nickname 이름, --hidden)
+docker exec midnight-zone node dist/cli.js hide 12 15            # 기록 숨김
+docker exec midnight-zone node dist/cli.js unhide 12             # 숨김 해제
+docker exec midnight-zone node dist/cli.js hide-nickname 이름    # 닉네임 단위 일괄 숨김 (unhide-nickname으로 해제)
+```
+
 ## 그 밖의 폴더
 
 ```
 docs/design.md         설계 문서
+Dockerfile, compose.yml  배포용 이미지와 실행 설정
 assets/sprites/        도트 스프라이트 (PNG)
 assets/fonts/          한글 도트 글꼴 Galmuri11
 tools/gen_sprites.py   스프라이트 생성 스크립트
@@ -59,7 +111,9 @@ tools/gen_sprites.py   스프라이트 생성 스크립트
 
 | 파일 | 내용 | 크기 |
 |---|---|---|
-| `sub.png` | 잠수정 (플레이어). 조종석의 흰 점이 피격 판정 | 16×16, 2프레임 |
+| `sub_directions.png` | 잠수정 (플레이어), 이동 방향 8종. 가운데 흰 점이 피격 판정 | 25×25, 8열×2행 |
+| `sub_turn.png` | 잠수정 좌우 전환 (측면, ¾, 정면, ¾, 측면) | 25×25, 5열×2행 |
+| `sub.png` | 잠수정 초기 그림. 지금은 쓰지 않는다 | 16×16, 2프레임 |
 | `plankton.png` | 발광 플랑크톤 (조준탄) | 8×8, 2프레임 |
 | `urchin.png` | 가시 성게 (빠른탄) | 12×12, 2프레임 |
 | `burst.png` | 피격 연출 | 32×32, 6프레임 |
@@ -97,9 +151,9 @@ python3 tools/gen_sprites.py
 
 ## 남은 일
 
-- 구현 마무리, 도트 이미지와 글꼴을 게임에 연결
-- Dockerfile 작성
-- 배포할 NAS의 CPU 아키텍처 확인
+- 화면 디자인 반영: 글꼴(Galmuri11), 색, 패널 모양이 아직 임시다. `burst.png`(피격 연출), `bubble.png`, 아이콘도 아직 게임에 연결되지 않았다
+- 실제 휴대폰에서 조이스틱 조작감과 작은 탄의 가독성 확인 (지금까지는 모바일 에뮬레이션으로만 확인했다)
+- 사람이 플레이해 보고 난이도 수치 조정 (지금 수치는 봇 측정으로만 확인했다)
 
 ## 라이선스
 
