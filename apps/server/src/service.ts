@@ -4,6 +4,7 @@ import {
   type GameMode,
   type InputRle,
   isGameMode,
+  isNicknameBanned,
   RULESET_VERSIONS,
   simulateReplay,
   TICK_RATE,
@@ -103,6 +104,10 @@ export class GameService {
       throw new ServiceError('replay-invalid', 422);
     }
 
+    // 금칙어 닉네임은 기록까지 버리지 않고 닉네임만 뗀다. 플레이는 정상이고,
+    // 브라우저에 저장된 예전 닉네임이 나중에 금칙어가 된 경우도 여기로 온다.
+    const nicknameRejected = input.nickname !== undefined && isNicknameBanned(input.nickname);
+    const nickname = nicknameRejected ? undefined : input.nickname;
     // 검증은 통과했지만 자동 입력으로 보이면 숨긴 채 저장한다. 운영자가 리플레이를 보고 풀어 준다.
     const flag = detectBot(input.inputs);
 
@@ -119,7 +124,7 @@ export class GameService {
         .insert(runs)
         .values({
           sessionId: session.id,
-          nickname: input.nickname ?? null,
+          nickname: nickname ?? null,
           ticks: result.ticks,
           mode,
           rulesetVersion: session.rulesetVersion,
@@ -135,9 +140,10 @@ export class GameService {
     return {
       runId,
       ticks: result.ticks,
-      rank: this.rankOf(mode, result.ticks, now, input.nickname),
+      rank: this.rankOf(mode, result.ticks, now, nickname),
       held: flag !== null,
       mode,
+      ...(nicknameRejected ? { nicknameRejected: true as const } : {}),
     };
   }
 
@@ -147,6 +153,7 @@ export class GameService {
     // 기록이 없는 경우와 sessionId가 틀린 경우를 구분해 주지 않는다.
     if (!run || run.sessionId !== sessionId) throw new ServiceError('nickname-forbidden', 403);
     if (run.nickname !== null) throw new ServiceError('nickname-already-set', 409);
+    if (isNicknameBanned(nickname)) throw new ServiceError('nickname-rejected', 422);
     const updated = this.db
       .update(runs)
       .set({ nickname })

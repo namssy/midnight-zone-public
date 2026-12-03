@@ -29,6 +29,7 @@ export {
   rleTickCount,
   validateRle,
 } from './input.ts';
+export { isNicknameBanned } from './nickname.ts';
 export type { Replay, ReplayResult } from './replay.ts';
 export { simulateReplay } from './replay.ts';
 export type { Bullet, BulletKind, GameEvent, GameState, ItemState, Pickup } from './sim.ts';

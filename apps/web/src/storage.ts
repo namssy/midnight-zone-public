@@ -12,6 +12,14 @@ export function loadNickname(): string | null {
   }
 }
 
+export function clearNickname(): void {
+  try {
+    localStorage.removeItem(NICKNAME_KEY);
+  } catch {
+    // 지우지 못해도 다음 제출에서 서버가 다시 거른다.
+  }
+}
+
 export function saveNickname(nickname: string): void {
   try {
     localStorage.setItem(NICKNAME_KEY, nickname);

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { ApiRequestError } from '../api.ts';
-import { formatSeconds, NICKNAME_MAX, normalizeNickname } from '../logic/nickname.ts';
+import { checkNickname, formatSeconds, NICKNAME_BANNED_MESSAGE, NICKNAME_MAX } from '../logic/nickname.ts';
 import { MODE_NAMES } from '../storage.ts';
 import { clearPanel, h, isTyping, listen, panel, showPanel } from '../ui.ts';
 import type { GameOverData } from './PlayScene.ts';
@@ -204,7 +204,10 @@ export class GameOverScene extends Phaser.Scene {
               '보류된 기록입니다. 운영자가 확인할 때까지 랭킹에 나오지 않습니다.',
             ),
             state.nickname === null
-              ? this.nicknameForm('닉네임을 등록해 두면 확인이 끝난 뒤 랭킹에 올라갑니다.')
+              ? this.nicknameForm(
+                  '닉네임을 등록해 두면 확인이 끝난 뒤 랭킹에 올라갑니다.',
+                  state.nicknameRejected === true,
+                )
               : h('p', {}, h('span', { class: 'accent' }, state.nickname), ' · 확인 대기 중'),
           );
         }
@@ -216,11 +219,15 @@ export class GameOverScene extends Phaser.Scene {
             ` · 현재 ${state.run.rank}위`,
           );
         }
-        return this.nicknameForm(`현재 ${state.run.rank}위 기록입니다. 닉네임을 등록하면 랭킹에 올라갑니다.`);
+        return this.nicknameForm(
+          `현재 ${state.run.rank}위 기록입니다. 닉네임을 등록하면 랭킹에 올라갑니다.`,
+          state.nicknameRejected === true,
+        );
     }
   }
 
-  private nicknameForm(message: string): HTMLElement {
+  /** @param rejected 저장해 둔 닉네임이 금칙어에 걸려, 닉네임 없이 저장된 기록이다. */
+  private nicknameForm(message: string, rejected = false): HTMLElement {
     const { submission } = this.result;
     const input = h('input', {
       type: 'text',
@@ -234,11 +241,12 @@ export class GameOverScene extends Phaser.Scene {
     const form = h('form', { class: 'row' }, input, button);
     form.addEventListener('submit', (event) => {
       event.preventDefault();
-      const nickname = normalizeNickname(input.value);
-      if (nickname === null) {
-        error.textContent = '닉네임은 2~12자의 글자, 숫자, 공백, _, - 만 쓸 수 있습니다.';
+      const checked = checkNickname(input.value);
+      if ('error' in checked) {
+        error.textContent = checked.error;
         return;
       }
+      const { nickname } = checked;
       button.disabled = true;
       error.textContent = '';
       // 성공하면 submission 상태가 바뀌어 화면이 다시 그려진다.
@@ -248,9 +256,18 @@ export class GameOverScene extends Phaser.Scene {
         error.textContent =
           code === 'network' || code === 'rate-limited'
             ? '닉네임을 등록하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'
-            : `닉네임을 등록할 수 없습니다 (${code}).`;
+            : code === 'nickname-rejected'
+              ? NICKNAME_BANNED_MESSAGE
+              : `닉네임을 등록할 수 없습니다 (${code}).`;
       });
     });
-    return h('div', {}, h('p', {}, message), form, error);
+    return h(
+      'div',
+      {},
+      rejected && h('p', { class: 'warn' }, '쓰던 닉네임은 더 이상 쓸 수 없습니다. 새 닉네임을 정해 주세요.'),
+      h('p', {}, message),
+      form,
+      error,
+    );
   }
 }

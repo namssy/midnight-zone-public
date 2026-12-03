@@ -93,7 +93,7 @@ AI 도구와 함께 만들었다. 설계, 구현, 검증은 [Claude Code](https:
 - **위조 시나리오 테스트.** 조작한 틱 수, 맞지 않고 끝난 기록, 맞은 뒤에 입력이 더 붙은 기록, 재사용한 세션, 너무 빠르거나 느린 제출이 모두 거부되는지 확인한다
 - **화면은 실제 브라우저로.** 에이전트가 빌드한 서버를 띄우고 브라우저를 조작해 화면별 스크린샷을 찍어 확인했다. 150ms짜리 전환 연출은 시간을 멈춰 가며 프레임 단위로 찍었다. 이 README의 이미지도 같은 방법으로 만들었다
 
-테스트는 162개다 (core 58, server 70, web 34). PR마다 CI가 린트, 타입 검사, 테스트, 빌드를 돌린다.
+테스트는 245개다 (core 125, server 84, web 36). PR마다 CI가 린트, 타입 검사, 테스트, 빌드를 돌린다.
 
 ### 3. 그림과 소리도 코드로 다룰 수 있게 했다
 
@@ -199,13 +199,14 @@ tools/deploy.sh <ssh 호스트> <서버의 프로젝트 폴더>
 
 ### 기록 관리
 
-부적절한 닉네임이나 부정 기록은 컨테이너 안의 관리 CLI로 숨긴다. 숨긴 기록은 랭킹과 리플레이에서 빠진다.
+욕설, 비하·혐오 표현, 선정적인 말이 들어간 닉네임은 등록할 때 거절한다. 그래도 통과한 부적절한 닉네임이나 부정 기록은 컨테이너 안의 관리 CLI로 숨긴다. 숨긴 기록은 랭킹과 리플레이에서 빠진다.
 
 ```sh
 docker exec midnight-zone node dist/cli.js list                  # 기록 목록 (--limit N, --nickname 이름, --mode item, --hidden)
 docker exec midnight-zone node dist/cli.js hide 12 15            # 기록 숨김
 docker exec midnight-zone node dist/cli.js unhide 12             # 숨김 해제
 docker exec midnight-zone node dist/cli.js hide-nickname 이름    # 닉네임 단위 일괄 숨김 (unhide-nickname으로 해제)
+docker exec midnight-zone node dist/cli.js banned-nicknames      # 금칙어에 걸리는 기존 닉네임 찾기 (숨기지는 않는다)
 ```
 
 ### 방문과 플레이 집계

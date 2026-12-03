@@ -2,7 +2,13 @@ import { CONFIG, INPUT_DOWN, INPUT_LEFT, INPUT_RIGHT, INPUT_UP } from '@game/cor
 import { describe, expect, it } from 'vitest';
 import { TICK_MS, TickClock } from '../src/logic/clock.ts';
 import { keyBit, quantizeDirection } from '../src/logic/direction.ts';
-import { formatSeconds, normalizeNickname } from '../src/logic/nickname.ts';
+import {
+  checkNickname,
+  formatSeconds,
+  NICKNAME_BANNED_MESSAGE,
+  NICKNAME_FORMAT_MESSAGE,
+  normalizeNickname,
+} from '../src/logic/nickname.ts';
 import { PauseBudget } from '../src/logic/pause.ts';
 
 describe('TickClock', () => {
@@ -122,6 +128,17 @@ describe('keyBit', () => {
     expect(keyBit('KeyW')).toBe(INPUT_UP);
     expect(keyBit('KeyD')).toBe(INPUT_RIGHT);
     expect(keyBit('Space')).toBe(0);
+  });
+});
+
+describe('checkNickname', () => {
+  it('returns the cleaned nickname when it is usable', () => {
+    expect(checkNickname('  심해  탐험가 ')).toEqual({ nickname: '심해 탐험가' });
+  });
+  it('explains a format problem and a banned word differently', () => {
+    expect(checkNickname('a')).toEqual({ error: NICKNAME_FORMAT_MESSAGE });
+    expect(checkNickname('씨 발')).toEqual({ error: NICKNAME_BANNED_MESSAGE });
+    expect(checkNickname('f_u_c_k')).toEqual({ error: NICKNAME_BANNED_MESSAGE });
   });
 });
 
