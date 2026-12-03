@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { ApiRequestError } from '../api.ts';
-import { NICKNAME_MAX, formatSeconds, normalizeNickname } from '../logic/nickname.ts';
+import { formatSeconds, NICKNAME_MAX, normalizeNickname } from '../logic/nickname.ts';
 import { clearPanel, h, isTyping, listen, panel, showPanel } from '../ui.ts';
 import type { GameOverData } from './PlayScene.ts';
 
@@ -86,7 +86,11 @@ export class GameOverScene extends Phaser.Scene {
             h('button', { class: 'link', type: 'button', onClick: () => submission.retry() }, '재시도'),
           );
         }
-        return h('p', { class: 'warn' }, REJECT_MESSAGES[state.code] ?? `기록이 거부되었습니다 (${state.code}).`);
+        return h(
+          'p',
+          { class: 'warn' },
+          REJECT_MESSAGES[state.code] ?? `기록이 거부되었습니다 (${state.code}).`,
+        );
       case 'done':
         if (state.nickname !== null) {
           return h('p', {}, h('span', { class: 'accent' }, state.nickname), ` · 현재 ${state.run.rank}위`);
@@ -120,6 +124,12 @@ export class GameOverScene extends Phaser.Scene {
             : `닉네임을 등록할 수 없습니다 (${code}).`;
       });
     });
-    return h('div', {}, h('p', {}, `현재 ${rank}위 기록입니다. 닉네임을 등록하면 랭킹에 올라갑니다.`), form, error);
+    return h(
+      'div',
+      {},
+      h('p', {}, `현재 ${rank}위 기록입니다. 닉네임을 등록하면 랭킹에 올라갑니다.`),
+      form,
+      error,
+    );
   }
 }

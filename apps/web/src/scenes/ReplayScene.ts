@@ -1,4 +1,4 @@
-import { RULESET_VERSION, createGame, step, type GameState, type InputRle } from '@game/core';
+import { createGame, type GameState, type InputRle, RULESET_VERSION, step } from '@game/core';
 import type { ReplayResponse } from '@game/server/api';
 import Phaser from 'phaser';
 import { api } from '../api.ts';
@@ -148,7 +148,11 @@ export class ReplayScene extends Phaser.Scene {
             'div',
             { class: 'row' },
             replay && h('button', { type: 'button', onClick: () => this.start(replay) }, '다시 보기'),
-            h('button', { class: 'primary', type: 'button', onClick: () => this.scene.start('ranking') }, '랭킹으로'),
+            h(
+              'button',
+              { class: 'primary', type: 'button', onClick: () => this.scene.start('ranking') },
+              '랭킹으로',
+            ),
           ),
         ),
       ),

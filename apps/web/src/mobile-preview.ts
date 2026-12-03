@@ -1,5 +1,5 @@
+import { CONFIG, createGame, step, TICK_RATE } from '@game/core';
 import Phaser from 'phaser';
-import { CONFIG, TICK_RATE, createGame, step } from '@game/core';
 import { TickClock } from './logic/clock.ts';
 import { keyBit, quantizeDirection } from './logic/direction.ts';
 import { GameView, RENDER_SCALE } from './render/GameView.ts';
@@ -101,7 +101,9 @@ window.addEventListener('keydown', (event) => {
   keys |= bit;
   start();
 });
-window.addEventListener('keyup', (event) => { keys &= ~keyBit(event.code); });
+window.addEventListener('keyup', (event) => {
+  keys &= ~keyBit(event.code);
+});
 window.addEventListener('blur', () => pause.click());
 
 new Phaser.Game({
@@ -129,8 +131,9 @@ new Phaser.Game({
       }
       view?.draw(state);
       time.textContent = (mode === 'ready' ? 0 : state.tick / TICK_RATE).toFixed(2);
-      count.textContent = String(state.bullets.filter(({ x, y }) =>
-        x >= 0 && x < CONFIG.width && y >= 0 && y < CONFIG.height).length);
+      count.textContent = String(
+        state.bullets.filter(({ x, y }) => x >= 0 && x < CONFIG.width && y >= 0 && y < CONFIG.height).length,
+      );
     },
   },
 });

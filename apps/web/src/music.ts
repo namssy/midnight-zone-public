@@ -52,7 +52,8 @@ function element(track: Track): HTMLAudioElement {
     const created = audio;
     created.addEventListener('timeupdate', () => {
       const left = created.duration - created.currentTime;
-      if (Number.isFinite(left) && left < LOOP_FADE_S) created.volume = VOLUME * Math.max(0, left / LOOP_FADE_S);
+      if (Number.isFinite(left) && left < LOOP_FADE_S)
+        created.volume = VOLUME * Math.max(0, left / LOOP_FADE_S);
       else if (created.currentTime < LOOP_FADE_S && !fading.has(created)) {
         created.volume = VOLUME * Math.min(1, 0.2 + created.currentTime / LOOP_FADE_S);
       }
@@ -187,7 +188,9 @@ export const music = {
 };
 
 /** 음악 켬/끔 버튼. 상태가 바뀌면 글자가 따라 바뀐다. */
-export function musicToggleButton(scene: { events: { once(event: string, fn: () => void): unknown } }): HTMLButtonElement {
+export function musicToggleButton(scene: {
+  events: { once(event: string, fn: () => void): unknown };
+}): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';
   const label = (): void => {

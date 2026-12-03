@@ -52,6 +52,7 @@ pnpm install
 pnpm dev        # 서버와 웹을 함께 띄운다
 pnpm test       # 전체 테스트
 pnpm typecheck
+pnpm lint       # Biome으로 린트와 포맷 검사. 고치려면 pnpm format
 pnpm build
 ```
 
@@ -96,6 +97,13 @@ docker compose up -d --build
 - 리버스 프록시에서 도메인을 `midnight-zone:3000`(HTTP)으로 넘기고 HTTPS를 강제한다. 프록시가 한 단계라는 전제로 `TRUST_PROXY=1`이 설정되어 있다. 프록시가 더 있으면 `compose.yml`의 값을 단계 수에 맞춘다.
 - 새 버전은 소스를 갱신한 뒤 같은 명령(`docker compose up -d --build`)으로 올린다. `restart: unless-stopped`라 재부팅 뒤에도 다시 뜬다.
 
+처음 한 번 위와 같이 띄운 뒤에는 개발 기기에서 스크립트로 새 버전을 올릴 수 있다. 커밋된 소스(HEAD)를 서버 폴더에 맞추고 서버에서 빌드해 띄운 다음, 컨테이너가 healthy가 될 때까지 기다린다. 서버의 `.env`와 `data/`는 건드리지 않고, 올라간 커밋은 서버 폴더의 `.deployed`에 남는다.
+
+```sh
+tools/deploy.sh <ssh 호스트> <서버의 프로젝트 폴더> --dry-run   # 서버에서 바뀔 파일만 확인
+tools/deploy.sh <ssh 호스트> <서버의 프로젝트 폴더>
+```
+
 ### 기록 관리
 
 부적절한 닉네임이나 부정 기록은 컨테이너 안의 관리 CLI로 숨긴다. 숨긴 기록은 랭킹과 리플레이에서 빠진다.
@@ -115,6 +123,7 @@ Dockerfile, compose.yml  배포용 이미지와 실행 설정
 assets/sprites/        도트 스프라이트 (PNG)
 assets/fonts/          한글 도트 글꼴 Galmuri11
 assets/music/          배경음악 (Suno AI 생성)
+tools/deploy.sh        배포 스크립트
 tools/gen_sprites.py   스프라이트 생성 스크립트
 tools/gen_og.py        링크 미리보기 이미지(og.png), 홈 화면 아이콘, favicon.ico 생성 스크립트
 ```

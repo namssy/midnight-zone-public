@@ -1,8 +1,8 @@
 import type { RankingEntry } from '@game/server/api';
 import Phaser from 'phaser';
 import { api } from '../api.ts';
-import { music } from '../music.ts';
 import { formatSeconds } from '../logic/nickname.ts';
+import { music } from '../music.ts';
 import { GameView, setupStage } from '../render/GameView.ts';
 import { loadNickname } from '../storage.ts';
 import { clearPanel, h, listen, panel, showPanel } from '../ui.ts';

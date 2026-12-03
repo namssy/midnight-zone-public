@@ -7,12 +7,12 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  InputRecorder,
-  RULESET_VERSION,
   createGame,
+  InputRecorder,
+  type Replay,
+  RULESET_VERSION,
   simulateReplay,
   step,
-  type Replay,
 } from '../src/index.ts';
 import { botInput } from './bot.ts';
 

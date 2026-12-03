@@ -57,14 +57,18 @@ const seeds = [3, 1234567, -42, 0x7fffffff, -0x80000000, 20261202, 99991, 5];
 const expectedGoldens = goldens.map((g) => `${g.ticks}:${g.hash}`);
 
 const results = {
-  node: vm.runInNewContext(`${coreSource}; (${runCases})(${JSON.stringify(goldens)}, ${JSON.stringify(seeds)})`),
+  node: vm.runInNewContext(
+    `${coreSource}; (${runCases})(${JSON.stringify(goldens)}, ${JSON.stringify(seeds)})`,
+  ),
 };
 for (const [name, type] of Object.entries({ chromium, firefox, webkit })) {
   const browser = await type.launch();
   try {
     const page = await browser.newPage();
     await page.addScriptTag({ content: coreSource });
-    results[name] = await page.evaluate(`(${runCases})(${JSON.stringify(goldens)}, ${JSON.stringify(seeds)})`);
+    results[name] = await page.evaluate(
+      `(${runCases})(${JSON.stringify(goldens)}, ${JSON.stringify(seeds)})`,
+    );
     results[`${name} version`] = browser.version();
   } finally {
     await browser.close();
@@ -83,7 +87,9 @@ results.node.forEach((expected, i) => {
   if (mismatched.length > 0) failed = true;
   console.log(
     `${mismatched.length === 0 ? 'ok  ' : 'FAIL'} ${label.padEnd(18)} ${golden}` +
-      (mismatched.length === 0 ? '' : `  ← 다른 엔진: ${mismatched.map((n) => `${n}=${results[n][i]}`).join(', ')}`),
+      (mismatched.length === 0
+        ? ''
+        : `  ← 다른 엔진: ${mismatched.map((n) => `${n}=${results[n][i]}`).join(', ')}`),
   );
 });
 console.log(failed ? '\n결과가 엔진마다 다릅니다.' : `\n${engines.join(', ')} 모두 일치.`);

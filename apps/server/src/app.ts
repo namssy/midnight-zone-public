@@ -48,12 +48,7 @@ const sessionIdSchema = z.string().min(1).max(64);
 const submitSchema = z.object({
   sessionId: sessionIdSchema,
   inputs: z
-    .array(
-      z.tuple([
-        z.number().int().min(0).max(INPUT_MAX),
-        z.number().int().min(1).max(CONFIG.maxTicks),
-      ]),
-    )
+    .array(z.tuple([z.number().int().min(0).max(INPUT_MAX), z.number().int().min(1).max(CONFIG.maxTicks)]))
     .min(1)
     .max(CONFIG.maxTicks),
   claimedTicks: z.number().int().min(1).max(CONFIG.maxTicks),
@@ -192,7 +187,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       for (const url of ['/', '/index.html']) {
         app.get(url, (request, reply) => {
           const origin =
-            fixedOrigin ?? (SAFE_HOST.test(request.host) ? `${request.protocol}://${request.host}` : undefined);
+            fixedOrigin ??
+            (SAFE_HOST.test(request.host) ? `${request.protocol}://${request.host}` : undefined);
           const html = origin === undefined ? indexHtml : indexHtml.replace(ABSOLUTE_META, `$1${origin}$2`);
           return reply.type('text/html; charset=utf-8').header('cache-control', 'no-cache').send(html);
         });

@@ -1,22 +1,14 @@
-import {
-  CONFIG,
-  RULESET_VERSION,
-  TICK_RATE,
-  createGame,
-  encodeRle,
-  step,
-  type InputRle,
-} from '@game/core';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
+import { CONFIG, createGame, encodeRle, type InputRle, RULESET_VERSION, step, TICK_RATE } from '@game/core';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { RankingsResponse, RunResponse, SessionResponse } from '../src/api-types.ts';
 import { buildApp } from '../src/app.ts';
-import { openDb, type Db } from '../src/db/index.ts';
+import { type Db, openDb } from '../src/db/index.ts';
 import { runs, sessions } from '../src/db/schema.ts';
 import { LIMITS } from '../src/limits.ts';
 
@@ -53,12 +45,7 @@ async function newSession(): Promise<SessionResponse> {
   return response.json();
 }
 
-function submit(body: {
-  sessionId: string;
-  inputs: InputRle;
-  claimedTicks: number;
-  nickname?: string;
-}) {
+function submit(body: { sessionId: string; inputs: InputRle; claimedTicks: number; nickname?: string }) {
   return app.inject({ method: 'POST', url: '/api/runs', payload: body });
 }
 
@@ -193,7 +180,9 @@ describe('POST /api/runs', () => {
 
   it('rejects a session issued for another ruleset version', async () => {
     const session = await newSession();
-    db.update(sessions).set({ rulesetVersion: RULESET_VERSION + 1 }).run();
+    db.update(sessions)
+      .set({ rulesetVersion: RULESET_VERSION + 1 })
+      .run();
     const inputs = playUntilHit(session.seed);
     now += simMs(inputs.length) + 2000;
     const response = await submit({
@@ -321,9 +310,17 @@ describe('PUT /api/runs/:id/nickname', () => {
 
 describe('GET /api/rankings', () => {
   /** 검증을 거치지 않고 기록을 직접 넣는다 (정렬·필터 테스트용). */
-  function insertRun(values: { nickname: string | null; ticks: number; createdAt: number; hidden?: boolean; version?: number }): number {
+  function insertRun(values: {
+    nickname: string | null;
+    ticks: number;
+    createdAt: number;
+    hidden?: boolean;
+    version?: number;
+  }): number {
     const id = `s${Math.random()}`;
-    db.insert(sessions).values({ id, seed: 1, rulesetVersion: RULESET_VERSION, createdAt: 0, usedAt: 1 }).run();
+    db.insert(sessions)
+      .values({ id, seed: 1, rulesetVersion: RULESET_VERSION, createdAt: 0, usedAt: 1 })
+      .run();
     const result = db
       .insert(runs)
       .values({
@@ -386,7 +383,12 @@ describe('GET /api/runs/:id/replay', () => {
     const response = await app.inject({ method: 'GET', url: `/api/runs/${run.runId}/replay` });
     expect(response.statusCode).toBe(200);
     const replay = response.json();
-    expect(replay).toMatchObject({ runId: run.runId, nickname: 'replayer', ticks: run.ticks, rulesetVersion: RULESET_VERSION });
+    expect(replay).toMatchObject({
+      runId: run.runId,
+      nickname: 'replayer',
+      ticks: run.ticks,
+      rulesetVersion: RULESET_VERSION,
+    });
     expect(replay.sessionId).toBeUndefined();
     expect(playUntilHit(replay.seed, 9)).toHaveLength(run.ticks);
   });
@@ -409,10 +411,18 @@ describe('cleanup', () => {
     const fresh = await newSession();
     app.service.cleanup();
 
-    const sessionIds = db.select().from(sessions).all().map((s) => s.id);
+    const sessionIds = db
+      .select()
+      .from(sessions)
+      .all()
+      .map((s) => s.id);
     expect(sessionIds).not.toContain(unused.sessionId);
     expect(sessionIds).toContain(fresh.sessionId);
-    const runIds = db.select().from(runs).all().map((r) => r.id);
+    const runIds = db
+      .select()
+      .from(runs)
+      .all()
+      .map((r) => r.id);
     expect(runIds).toEqual([named.runId]);
     expect(runIds).not.toContain(anonymous.runId);
   });
@@ -515,7 +525,11 @@ describe('응답 압축', () => {
   });
 
   const get = (url: string, encoding?: string) =>
-    web.inject({ method: 'GET', url, headers: encoding === undefined ? {} : { 'accept-encoding': encoding } });
+    web.inject({
+      method: 'GET',
+      url,
+      headers: encoding === undefined ? {} : { 'accept-encoding': encoding },
+    });
 
   it('브라우저가 받는다고 한 방식으로 JS를 압축한다 (brotli 우선)', async () => {
     const br = await get('/app.js', 'gzip, deflate, br');
