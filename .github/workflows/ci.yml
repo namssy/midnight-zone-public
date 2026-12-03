@@ -3,6 +3,14 @@ name: CI
 on:
   push:
     branches: [main]
+    # 문서와 도구만 바뀐 푸시는 건너뛴다. 모두 Docker 이미지에 들어가지 않는 파일이라(.dockerignore)
+    # 다시 검사하거나 배포할 것이 없다. 배포(deploy.yml)는 이 워크플로의 성공에 걸려 있어 함께 건너뛴다.
+    # PR에서는 경로와 상관없이 항상 돈다.
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'tools/**'
+      - 'LICENSE'
   pull_request:
 
 concurrency:

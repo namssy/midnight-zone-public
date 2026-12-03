@@ -2,6 +2,7 @@ name: Deploy
 
 # main의 CI가 성공하면 NAS의 self-hosted 러너가 그 커밋을 빌드해 배포한다.
 # 수동 재배포: Actions 탭에서 이 워크플로를 "Run workflow"로 실행한다.
+# 문서와 도구만 바뀐 푸시는 CI가 돌지 않으므로(ci.yml의 paths-ignore) 배포도 돌지 않는다.
 #
 # 이 저장소는 공개 저장소다. self-hosted 러너에서 도는 작업은 이 파일뿐이어야 하고,
 # 이 파일은 workflow_run으로만 돌아 항상 main에 있는 내용이 실행된다 (PR이 바꿔도 반영되지 않는다).
