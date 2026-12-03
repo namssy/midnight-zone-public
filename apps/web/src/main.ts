@@ -17,7 +17,7 @@ music.init();
 new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
-  backgroundColor: '#05060d',
+  backgroundColor: '#050b14',
   pixelArt: true,
   banner: false,
   // 입력은 직접 받고(controls.ts), 소리는 ZzFX로 낸다.

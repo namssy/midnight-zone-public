@@ -1,14 +1,31 @@
-/* 임시 스타일. 시각 디자인은 별도로 진행 중이며, 여기는 기능 확인용 최소 모양이다. */
+/* 심해 컨셉 화면 스타일. 색은 README의 "색" 표, 글꼴은 한글 도트 글꼴 Galmuri11을 따른다. */
+@font-face {
+  font-family: Galmuri;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../../../assets/fonts/Galmuri11.woff2") format("woff2");
+}
+@font-face {
+  font-family: Galmuri;
+  font-weight: 700;
+  font-display: swap;
+  src: url("../../../assets/fonts/Galmuri11-Bold.woff2") format("woff2");
+}
+
 :root {
-  --bg: #05060d;
-  --panel: rgba(8, 10, 22, 0.86);
-  --panel-solid: #080a16;
-  --text: #e8ecff;
-  --dim: #8d95b8;
-  --accent: #6fe3ff;
-  --danger: #ff7a59;
+  --bg: #050b14;
+  --panel: #0a1e2f;
+  --button: #102638;
+  --line: #2f5a74;
+  --dim: #7fa3b8;
+  --text: #dff6ff;
+  --accent: #ffe27a;
+  --plankton: #b6ff5c;
+  --danger: #ff5a4d;
   --pad-space-portrait: 220px;
   --pad-space-landscape: 150px;
+  /* 모바일 세로 화면에서 게임 영역 위에 두는 HUD 줄의 높이. */
+  --hud-space: 64px;
 }
 
 * {
@@ -21,7 +38,7 @@ body {
   height: 100%;
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  font-family: Galmuri, "Apple SD Gothic Neo", "Noto Sans KR", monospace;
   overflow: hidden;
   overscroll-behavior: none;
   -webkit-user-select: none;
@@ -51,23 +68,56 @@ body {
   container-type: inline-size;
 }
 
+/* 글자 크기 단위. 도트 글꼴이 뭉개지지 않게 12의 배수만 쓴다: 작은 화면 12px, 큰 화면 24px. */
+#stage > * {
+  --fs: 12px;
+  /* 테두리와 그림자의 도트 한 칸. */
+  --px: 2px;
+}
+@container (min-width: 840px) {
+  #stage > * {
+    --fs: 24px;
+    --px: 4px;
+  }
+}
+
 /* 터치 기기: 손가락이 게임 영역을 가리지 않도록 조이스틱 자리를 남긴다 (설계 7.3절).
    세로 화면은 게임 영역 아래, 가로 화면은 왼쪽 여백이 조이스틱 영역이다. */
 body.touch #pad {
   display: block;
 }
 @media (orientation: portrait) {
+  /* 세로 화면에서는 게임 영역이 작아 그 안의 글자를 읽기 어렵다. HUD를 게임 영역 위로 뺀다. */
   body.touch {
-    --stage-w: min(100vw, calc((100dvh - var(--pad-space-portrait)) * 4 / 3));
+    --hud-top: max(var(--hud-space), calc(env(safe-area-inset-top) + 56px));
+    --stage-w: min(100vw, calc((100dvh - var(--pad-space-portrait) - var(--hud-top)) * 4 / 3));
   }
   body.touch #app {
     align-items: flex-start;
+    padding-top: var(--hud-top);
   }
   body.touch #stage {
     width: var(--stage-w);
   }
   body.touch #pad {
-    inset: calc(var(--stage-w) * 3 / 4) 0 0 0;
+    inset: calc(var(--hud-top) + var(--stage-w) * 3 / 4) 0 0 0;
+  }
+  body.touch #hud {
+    inset: auto 0 100% 0;
+    height: 56px;
+    gap: 12px;
+    padding: 0 12px;
+    text-shadow: none;
+  }
+  body.touch #hud-time {
+    min-width: 0;
+    font-size: 36px;
+  }
+  body.touch #hud-label {
+    font-size: 12px;
+  }
+  body.touch #hud-bullets {
+    font-size: 24px;
   }
 }
 @media (orientation: landscape) {
@@ -104,10 +154,6 @@ body.touch #pad {
   margin: -28px 0 0 -28px !important;
   background-image: url("../../../assets/sprites/joy_knob.png") !important;
 }
-body.touch #hud-button {
-  min-width: 48px;
-  min-height: 48px;
-}
 
 #game,
 #ui {
@@ -126,19 +172,20 @@ body.touch #hud-button {
   inset: 0 0 auto 0;
   display: flex;
   align-items: center;
-  gap: 2cqw;
-  padding: 1.5cqw 2cqw;
-  font-size: 3cqw;
+  gap: var(--fs);
+  padding: calc(var(--fs) / 2) var(--fs);
+  font-size: var(--fs);
   font-variant-numeric: tabular-nums;
   pointer-events: none;
-  text-shadow: 0 0 4px #000;
+  text-shadow: var(--px) var(--px) 0 var(--bg);
 }
 #hud[hidden] {
   display: none;
 }
 #hud-time {
+  min-width: 5em;
+  font-size: calc(var(--fs) * 2);
   font-weight: 700;
-  min-width: 12cqw;
 }
 #hud-label {
   flex: 1;
@@ -146,23 +193,45 @@ body.touch #hud-button {
   color: var(--dim);
 }
 #hud-bullets {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
   color: var(--dim);
 }
+/* 화면 위 총알 수: 플랑크톤 스프라이트의 첫 프레임을 아이콘으로 쓴다. */
 #hud-bullets::before {
-  content: "● ";
-  font-size: 0.7em;
+  content: "";
+  width: 1em;
+  height: 1em;
+  background: url("../../../assets/sprites/plankton.png") left / 200% 100% no-repeat;
+  image-rendering: pixelated;
 }
 #hud-button {
   pointer-events: auto;
-  width: 6cqw;
-  height: 6cqw;
+  width: calc(var(--fs) * 2.5);
+  height: calc(var(--fs) * 2.5);
   min-width: 36px;
   min-height: 36px;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.35);
+  padding: 0;
+  border: var(--px) solid var(--line);
+  background: var(--button) center / 50% no-repeat;
   color: var(--text);
-  font-size: 2.6cqw;
+  font-size: var(--fs);
+  image-rendering: pixelated;
+  cursor: pointer;
+}
+#hud-button[data-icon="pause"] {
+  background-image: url("../../../assets/sprites/icon_pause.png");
+}
+#hud-button[data-icon="play"] {
+  background-image: url("../../../assets/sprites/icon_play.png");
+}
+#hud-button[data-icon="close"]::before {
+  content: "✕";
+}
+body.touch #hud-button {
+  width: 48px;
+  height: 48px;
 }
 
 #ui {
@@ -177,51 +246,63 @@ body.touch #hud-button {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2.2cqw;
-  max-width: 90%;
-  max-height: 94%;
-  padding: 4cqw 5cqw;
-  border-radius: 1.5cqw;
+  gap: var(--fs);
+  max-width: 94%;
+  max-height: 96%;
+  overflow-y: auto;
+  touch-action: pan-y;
+  padding: calc(var(--fs) * 1.5) calc(var(--fs) * 2);
+  border: var(--px) solid var(--line);
   background: var(--panel);
-  font-size: clamp(13px, 2.6cqw, 22px);
+  box-shadow: calc(var(--px) * 2) calc(var(--px) * 2) 0 rgba(0, 0, 0, 0.5);
+  font-size: var(--fs);
+  line-height: 1.5;
   text-align: center;
 }
 /* 일시정지 중에는 게임 화면(총알 배치)을 완전히 가린다 (설계 7.6절). */
 .panel.cover {
   position: absolute;
-  inset: 0;
+  /* 게임 영역의 위치가 소수 픽셀이면 가장자리 한 줄이 비쳐 보인다. 한 픽셀 더 덮는다. */
+  inset: -1px;
   max-width: none;
   max-height: none;
   justify-content: center;
-  border-radius: 0;
-  background: var(--panel-solid);
+  border: none;
+  box-shadow: none;
 }
 .panel.bare {
+  border: none;
   background: none;
+  box-shadow: none;
   pointer-events: none;
+  text-shadow: var(--px) var(--px) 0 var(--bg);
 }
 
 .panel h1 {
   margin: 0;
-  font-size: 2.4em;
+  font-size: calc(var(--fs) * 3);
+  line-height: 1.2;
   letter-spacing: 0.04em;
+  text-shadow: calc(var(--px) * 1.5) calc(var(--px) * 1.5) 0 var(--bg);
 }
 .panel h2 {
   margin: 0;
-  font-size: 1.5em;
+  font-size: calc(var(--fs) * 2);
+  line-height: 1.2;
 }
 .panel p {
   margin: 0;
 }
 .big {
-  font-size: 2.6em;
+  font-size: calc(var(--fs) * 3);
   font-weight: 700;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
 .huge {
-  font-size: 6em;
-  font-weight: 800;
-  text-shadow: 0 0 12px #000;
+  font-size: calc(var(--fs) * 6);
+  font-weight: 700;
+  line-height: 1;
 }
 .dim {
   color: var(--dim);
@@ -237,82 +318,185 @@ body.touch #hud-button {
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 1.5cqw;
+  gap: calc(var(--fs) * 0.75);
 }
 
 button,
 input {
   font: inherit;
   color: inherit;
+  border-radius: 0;
+}
+/* 키보드로 옮겨 다닐 때 어디에 있는지 보이게 한다. */
+button:focus-visible,
+input:focus-visible {
+  outline: var(--px, 2px) solid var(--accent);
+  outline-offset: var(--px, 2px);
 }
 .panel button {
-  padding: 0.5em 1.2em;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 0.4em;
-  background: rgba(255, 255, 255, 0.06);
+  min-height: calc(var(--fs) * 2.5);
+  padding: 0 1.2em;
+  border: var(--px) solid var(--line);
+  background: var(--button);
+  box-shadow: var(--px) var(--px) 0 rgba(0, 0, 0, 0.5);
   cursor: pointer;
 }
-.panel button:hover,
-.panel button:focus-visible {
+body.touch .panel button:not(.link) {
+  min-height: 44px;
+}
+.panel button:hover {
   border-color: var(--accent);
-  outline: none;
+}
+.panel button:active:not(:disabled) {
+  transform: translate(var(--px), var(--px));
+  box-shadow: none;
 }
 .panel button.primary {
   border-color: var(--accent);
-  background: rgba(111, 227, 255, 0.16);
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 700;
+}
+.panel button[aria-pressed="false"] {
+  color: var(--dim);
 }
 .panel button:disabled {
   opacity: 0.5;
   cursor: default;
 }
 .panel button.link {
+  min-height: 0;
   padding: 0 0.3em;
   border: none;
   background: none;
+  box-shadow: none;
   color: var(--accent);
   text-decoration: underline;
 }
+/* 버튼 글자 앞의 도트 아이콘. */
+.panel button.with-play::before {
+  content: "";
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.4em;
+  vertical-align: -0.1em;
+  background: url("../../../assets/sprites/icon_play.png") center / contain no-repeat;
+  image-rendering: pixelated;
+}
+/* 밝은 버튼 위에서는 아이콘을 글자와 같은 어두운 색으로 바꾼다. */
+.panel button.primary.with-play::before {
+  filter: brightness(0);
+}
+/* 키보드 단축키 안내는 터치 기기에서 숨긴다. */
+body.touch .keys {
+  display: none;
+}
 .panel input {
   width: 11em;
-  padding: 0.45em 0.7em;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 0.4em;
-  background: rgba(0, 0, 0, 0.4);
+  min-height: calc(var(--fs) * 2.5);
+  padding: 0 0.7em;
+  border: var(--px) solid var(--line);
+  background: var(--bg);
   -webkit-user-select: text;
   user-select: text;
 }
+/* iOS는 16px보다 작은 입력란에 포커스가 가면 화면을 확대한다. */
+body.touch /* 밝은 버튼 위에서는 아이콘을 글자와 같은 어두운 색으로 바꾼다. */
+.panel button.primary.with-play::before {
+  filter: brightness(0);
+}
+/* 키보드 단축키 안내는 터치 기기에서 숨긴다. */
+body.touch .keys {
+  display: none;
+}
+.panel input {
+  min-height: 44px;
+  font-size: max(16px, var(--fs));
+}
 
 .ranking {
-  width: min(80cqw, 30em);
-  max-height: 58cqw;
+  width: min(84cqw, 26em);
+  max-height: 50cqw;
   margin: 0;
   padding: 0;
   overflow-y: auto;
   list-style: none;
   touch-action: pan-y;
   text-align: left;
+  scrollbar-color: var(--line) transparent;
 }
 .ranking li button {
   display: grid;
-  grid-template-columns: 3em 1fr auto;
+  grid-template-columns: 2.5em 1fr auto 1em;
+  align-items: center;
   gap: 0.8em;
   width: 100%;
-  padding: 0.35em 0.6em;
+  min-height: calc(var(--fs) * 2);
+  padding: 0 0.6em;
   border: none;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 0;
+  border-bottom: var(--px) solid rgba(47, 90, 116, 0.5);
   background: none;
+  box-shadow: none;
   text-align: left;
   font-variant-numeric: tabular-nums;
 }
+body.touch .ranking li button {
+  min-height: 36px;
+}
 .ranking li button:hover,
 .ranking li button:focus-visible {
-  background: rgba(111, 227, 255, 0.12);
+  background: var(--button);
+  outline-offset: calc(var(--px) * -1);
+}
+.ranking li button:active:not(:disabled) {
+  transform: none;
+}
+/* 줄 끝의 재생 아이콘: 누르면 리플레이를 본다는 표시. */
+.ranking li button::after {
+  content: "";
+  width: 1em;
+  height: 1em;
+  background: url("../../../assets/sprites/icon_play.png") center / contain no-repeat;
+  image-rendering: pixelated;
+  opacity: 0.5;
+}
+.ranking li button:hover::after,
+.ranking li button:focus-visible::after {
+  opacity: 1;
 }
 .ranking .rank {
   color: var(--dim);
   text-align: right;
 }
+.ranking .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .ranking .mine {
   color: var(--accent);
+}
+/* 1~3위는 불빛 색으로 강조한다. */
+.ranking li:nth-child(-n + 3) .rank {
+  color: var(--accent);
+}
+
+/* 화면에는 보이지 않고 화면 낭독기만 읽는 글자. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+noscript {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
 }

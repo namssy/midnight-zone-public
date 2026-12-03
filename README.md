@@ -4,7 +4,7 @@
 
 고전 탄막 회피 게임의 장르와 핵심 규칙만 따르는 오리지널 게임이다. 이름과 그래픽은 새로 만들었다.
 
-> **현재 상태: 플레이 가능.** 플레이, 기록 제출과 서버 검증, 랭킹, 리플레이, 일시정지, 모바일 조이스틱, 배경음악이 동작하고 Docker로 배포할 수 있다. 화면의 글자와 패널은 아직 임시 모양이다 (아래 "남은 일").
+> **현재 상태: 플레이 가능.** 플레이, 기록 제출과 서버 검증, 랭킹, 리플레이, 일시정지, 모바일 조이스틱, 배경음악이 동작하고 Docker로 배포할 수 있다. 실제 휴대폰에서의 확인이 남아 있다 (아래 "남은 일").
 
 ## 특징
 
@@ -139,11 +139,11 @@ tools/gen_og.py        링크 미리보기 이미지(og.png), 홈 화면 아이�
 | `sub.png` | 잠수정 초기 그림. 지금은 쓰지 않는다 | 16×16, 2프레임 |
 | `plankton.png` | 발광 플랑크톤 (조준탄) | 8×8, 2프레임 |
 | `urchin.png` | 가시 성게 (빠른탄) | 12×12, 2프레임 |
-| `burst.png` | 피격 연출 | 32×32, 6프레임 |
-| `bubble.png` | 공기 방울 장식 | 8×8, 3종 |
+| `burst.png` | 피격 연출. 맞은 자리에서 한 번 재생한다 | 32×32, 6프레임 |
+| `bubble.png` | 공기 방울 장식. 타이틀과 랭킹 배경, 피격 뒤에 떠오른다 (플레이 중에는 탄과 헷갈리지 않게 그리지 않는다) | 8×8, 3종 |
 | `bg.png` | 심해 배경 | 640×480 |
 | `joy_base.png`, `joy_knob.png` | 모바일 조이스틱 | 64×64, 28×28 |
-| `icon_pause.png`, `icon_play.png` | 아이콘 | 12×12 |
+| `icon_pause.png`, `icon_play.png` | HUD 버튼, 계속하기와 리플레이 표시 아이콘 | 12×12 |
 | `app_icon.png` | 앱 아이콘 | 32×32 |
 
 ### 스프라이트 다시 만들기
@@ -170,11 +170,10 @@ python3 tools/gen_sprites.py
 | 플랑크톤 | `#b6ff5c` |
 | 성게 | `#ff5a4d` |
 
-글꼴은 Galmuri11(SIL Open Font License 1.1, [`assets/fonts/Galmuri-LICENSE.txt`](assets/fonts/Galmuri-LICENSE.txt))이고 크기는 12의 배수만 쓴다.
+글꼴은 Galmuri11(SIL Open Font License 1.1, [`assets/fonts/Galmuri-LICENSE.txt`](assets/fonts/Galmuri-LICENSE.txt))이고 크기는 12의 배수만 쓴다. 게임 영역 너비가 840px 미만이면 12px, 그 이상이면 24px을 기준 크기로 삼는다 (`apps/web/src/style.css`).
 
 ## 남은 일
 
-- 화면 디자인 반영: 글꼴(Galmuri11), 색, 패널 모양이 아직 임시다. `burst.png`(피격 연출), `bubble.png`, 아이콘도 아직 게임에 연결되지 않았다
 - 배경음악을 실제 휴대폰(특히 iOS)에서 들어 보고, 반복 이음매와 곡 배정이 어울리는지 확인 ([`assets/music/README.md`](assets/music/README.md))
 - 실제 휴대폰에서 조이스틱 조작감과 작은 탄의 가독성 확인 (지금까지는 모바일 에뮬레이션으로만 확인했다)
 - 사람이 플레이해 보고 난이도 수치 조정 (지금 수치는 봇 측정으로만 확인했다)

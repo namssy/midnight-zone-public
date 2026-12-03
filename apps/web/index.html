@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
-    <meta name="theme-color" content="#05060d" />
+    <meta name="theme-color" content="#050b14" />
     <title>Midnight Zone · 심연</title>
     <meta name="description" content="사방에서 몰려오는 심해 생물을 피해 오래 버티는 웹 게임. 한 번 닿으면 끝, 점수는 버틴 시간이다. 설치 없이 브라우저에서 바로 플레이하고 온라인 랭킹에 도전한다." />
     <link rel="icon" type="image/png" href="../../assets/sprites/app_icon.png" />
@@ -31,20 +31,22 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <div id="app">
+    <noscript>Midnight Zone은 JavaScript를 켜야 플레이할 수 있습니다.</noscript>
+    <main id="app">
       <!-- 조이스틱 영역: 화면 전체를 덮고 게임 영역 아래에 깔린다. 터치 기기에서만 켠다. -->
       <div id="pad"></div>
       <div id="stage">
-        <div id="game"></div>
+        <!-- 캔버스는 화면 낭독기에 내용을 전할 수 없다. 상태는 HUD와 UI 층의 글자로 전한다. -->
+        <div id="game" role="img" aria-label="게임 화면"></div>
         <div id="hud" hidden>
-          <span id="hud-time">0.00</span>
+          <span id="hud-time" aria-hidden="true">0.00</span>
           <span id="hud-label"></span>
-          <span id="hud-bullets">0</span>
-          <button id="hud-button" type="button">Ⅱ</button>
+          <span id="hud-bullets" aria-hidden="true">0</span>
+          <button id="hud-button" type="button" data-icon="pause" aria-label="일시정지"></button>
         </div>
         <div id="ui"></div>
       </div>
-    </div>
+    </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

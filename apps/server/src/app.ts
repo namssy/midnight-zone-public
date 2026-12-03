@@ -97,8 +97,8 @@ const NOT_FOUND_HTML = `<!doctype html>
 <meta name="robots" content="noindex" />
 <title>페이지를 찾을 수 없습니다 · Midnight Zone</title>
 <style>
-body{margin:0;min-height:100vh;display:grid;place-items:center;background:#05060d;color:#e8ecff;font-family:system-ui,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;text-align:center}
-p{color:#8d95b8}a{color:#6fe3ff}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#050b14;color:#dff6ff;font-family:system-ui,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;text-align:center}
+p{color:#7fa3b8}a{color:#ffe27a}
 </style>
 </head>
 <body>

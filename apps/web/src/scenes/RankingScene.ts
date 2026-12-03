@@ -19,7 +19,7 @@ export class RankingScene extends Phaser.Scene {
   }
 
   create(): void {
-    setupStage(this);
+    setupStage(this, { bubbles: true });
     this.events.once('shutdown', () => {
       this.visit++;
       clearPanel();
@@ -33,7 +33,7 @@ export class RankingScene extends Phaser.Scene {
 
   private fetchRankings(): void {
     const visit = ++this.visit;
-    this.render(h('p', { class: 'dim' }, '불러오는 중…'));
+    this.render(h('p', { class: 'dim', role: 'status' }, '불러오는 중…'));
     api.rankings().then(
       ({ entries }) => {
         if (visit === this.visit) this.render(this.list(entries));
@@ -43,7 +43,7 @@ export class RankingScene extends Phaser.Scene {
         this.render(
           h(
             'p',
-            { class: 'warn' },
+            { class: 'warn', role: 'alert' },
             '랭킹을 불러오지 못했습니다. ',
             h('button', { class: 'link', type: 'button', onClick: () => this.fetchRankings() }, '재시도'),
           ),
@@ -77,11 +77,11 @@ export class RankingScene extends Phaser.Scene {
             'button',
             {
               type: 'button',
-              title: '리플레이 보기',
+              'aria-label': `${entry.rank}위 ${entry.nickname} ${formatSeconds(entry.ticks)}초, 리플레이 보기`,
               onClick: () => this.scene.start('replay', { runId: entry.runId }),
             },
             h('span', { class: 'rank' }, String(entry.rank)),
-            h('span', { class: entry.nickname === mine ? 'mine' : '' }, entry.nickname),
+            h('span', { class: entry.nickname === mine ? 'name mine' : 'name' }, entry.nickname),
             h('span', {}, `${formatSeconds(entry.ticks)}초`),
           ),
         ),

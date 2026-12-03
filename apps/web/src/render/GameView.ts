@@ -4,6 +4,8 @@
 import { BULLET_FAST, CONFIG, type GameState } from '@game/core';
 import type Phaser from 'phaser';
 import backgroundUrl from '../../../../assets/sprites/bg.png';
+import bubbleUrl from '../../../../assets/sprites/bubble.png';
+import burstUrl from '../../../../assets/sprites/burst.png';
 import planktonUrl from '../../../../assets/sprites/plankton.png';
 import directionsUrl from '../../../../assets/sprites/sub_directions.png';
 import turnUrl from '../../../../assets/sprites/sub_turn.png';
@@ -23,14 +25,22 @@ const DIRECTION_COLUMNS = 8;
 const BACKGROUND = 'deep-sea-background';
 const PLANKTON = 'deep-sea-plankton';
 const URCHIN = 'deep-sea-urchin';
+// 피격 연출: 32×32, 6프레임을 한 번 재생한다.
+const BURST = 'deep-sea-burst';
+const BURST_FRAMES = 6;
+const BURST_FRAME_MS = 70;
+// 공기 방울 장식: 8×8, 크기가 다른 3종.
+const BUBBLE = 'deep-sea-bubble';
+const BUBBLE_KINDS = 3;
 
+// 스프라이트를 못 불러왔을 때 도형으로 대신 그리는 색과 불티 색. README의 "색" 표를 따른다.
 const COLORS = {
-  star: 0x8d95b8,
-  player: 0x6fe3ff,
+  star: 0x7fa3b8,
+  player: 0xdff6ff,
   playerCore: 0xffffff,
-  bullet: 0xfff1c9,
-  fastBullet: 0xff7a59,
-  spark: 0xffd27a,
+  bullet: 0xb6ff5c,
+  fastBullet: 0xff5a4d,
+  spark: 0xffe27a,
 };
 
 interface Spark {
@@ -38,6 +48,18 @@ interface Spark {
   y: number;
   vx: number;
   vy: number;
+  life: number;
+}
+
+/** 피격 지점에서 떠오르는 공기 방울. */
+interface Bubble {
+  x: number;
+  y: number;
+  /** 떠오르는 속도 (논리 픽셀/ms). */
+  rise: number;
+  /** 좌우 흔들림의 위상. */
+  phase: number;
+  kind: number;
   life: number;
 }
 
@@ -49,6 +71,10 @@ export class GameView {
   private lastDrawnState?: GameState;
   private readonly pose = new SubPose();
   private sparks: Spark[] = [];
+  private readonly burst?: Phaser.GameObjects.Sprite;
+  private burstAge = 0;
+  private readonly bubbleLayer?: Phaser.GameObjects.Blitter;
+  private bubbles: Bubble[] = [];
 
   static preload(scene: Phaser.Scene): void {
     if (scene.textures.exists(SUB_TURN)) return;
@@ -57,6 +83,8 @@ export class GameView {
     scene.load.spritesheet(SUB_DIRECTIONS, directionsUrl, { frameWidth: SUB_FRAME, frameHeight: SUB_FRAME });
     scene.load.spritesheet(PLANKTON, planktonUrl, { frameWidth: 8, frameHeight: 8 });
     scene.load.spritesheet(URCHIN, urchinUrl, { frameWidth: 12, frameHeight: 12 });
+    scene.load.spritesheet(BURST, burstUrl, { frameWidth: 32, frameHeight: 32 });
+    scene.load.spritesheet(BUBBLE, bubbleUrl, { frameWidth: 8, frameHeight: 8 });
   }
 
   constructor(scene: Phaser.Scene) {
@@ -68,6 +96,10 @@ export class GameView {
     }
     if (scene.textures.exists(SUB_TURN) && scene.textures.exists(SUB_DIRECTIONS)) {
       this.submarine = scene.add.sprite(0, 0, SUB_DIRECTIONS, 0).setOrigin(0.5);
+    }
+    if (scene.textures.exists(BUBBLE)) this.bubbleLayer = scene.add.blitter(0, 0, BUBBLE).setDepth(2);
+    if (scene.textures.exists(BURST)) {
+      this.burst = scene.add.sprite(0, 0, BURST, 0).setOrigin(0.5).setDepth(3).setVisible(false);
     }
   }
 
@@ -131,10 +163,35 @@ export class GameView {
       g.fillStyle(COLORS.spark, Math.min(1, s.life / 400));
       g.fillCircle(s.x, s.y, 1.5 + s.life / 300);
     }
+
+    this.bubbleLayer?.clear();
+    for (const b of this.bubbles) {
+      const sway = Math.sin(b.phase + b.life / 260) * 3;
+      this.bubbleLayer?.create(b.x + sway - 4, b.y - 4, b.kind).setAlpha(Math.min(1, b.life / 500) * 0.8);
+    }
+    if (this.burst?.visible) {
+      const frame = Math.floor(this.burstAge / BURST_FRAME_MS);
+      if (frame >= BURST_FRAMES) this.burst.setVisible(false);
+      else this.burst.setFrame(frame);
+    }
   }
 
+  /** 피격 연출. 표시용이라 Math.random을 써도 판정이나 리플레이에는 영향이 없다. */
   explode(x: number, y: number): void {
-    for (let i = 0; i < 36; i++) {
+    this.burstAge = 0;
+    this.burst?.setPosition(x, y).setFrame(0).setVisible(true);
+    for (let i = 0; i < 9; i++) {
+      this.bubbles.push({
+        x: x + (Math.random() - 0.5) * 20,
+        y: y + (Math.random() - 0.5) * 12,
+        rise: 0.015 + Math.random() * 0.03,
+        phase: Math.random() * Math.PI * 2,
+        kind: Math.floor(Math.random() * BUBBLE_KINDS),
+        // 불티보다 조금 늦게 나타나 오래 남는다.
+        life: 900 + Math.random() * 900,
+      });
+    }
+    for (let i = 0; i < 24; i++) {
       const angle = Math.random() * Math.PI * 2;
       const speed = 0.02 + Math.random() * 0.16;
       this.sparks.push({
@@ -156,21 +213,51 @@ export class GameView {
       s.life -= deltaMs;
     }
     this.sparks = this.sparks.filter((s) => s.life > 0);
+    this.burstAge += deltaMs;
+    for (const b of this.bubbles) {
+      b.y -= b.rise * deltaMs;
+      b.life -= deltaMs;
+    }
+    this.bubbles = this.bubbles.filter((b) => b.life > 0);
   }
 }
 
-/** 게임 화면이 없는 씬(타이틀, 랭킹)용: 카메라를 논리 좌표계에 맞추고 배경만 그린다. */
-export function setupStage(scene: Phaser.Scene): void {
+/**
+ * 카메라를 논리 좌표계에 맞추고 배경을 그린다.
+ * @param options.bubbles 떠오르는 공기 방울 장식. 게임 화면이 없는 씬(타이틀, 랭킹)에서만 켠다.
+ *   플레이 중에는 작은 탄과 헷갈리지 않게 그리지 않는다.
+ */
+export function setupStage(scene: Phaser.Scene, options: { bubbles?: boolean } = {}): void {
   scene.cameras.main.setZoom(RENDER_SCALE).centerOn(CONFIG.width / 2, CONFIG.height / 2);
-  if (scene.textures.exists(BACKGROUND)) {
-    scene.add.image(0, 0, BACKGROUND).setOrigin(0);
-    return;
-  }
-  if (scene.textures.exists(BACKGROUND)) {
-    scene.add.image(0, 0, BACKGROUND).setOrigin(0);
-  } else {
-    drawStarfield(scene);
-  }
+  if (scene.textures.exists(BACKGROUND)) scene.add.image(0, 0, BACKGROUND).setOrigin(0);
+  else drawStarfield(scene);
+  if (options.bubbles && scene.textures.exists(BUBBLE)) addAmbientBubbles(scene);
+}
+
+function addAmbientBubbles(scene: Phaser.Scene): void {
+  const bubbles = Array.from({ length: 14 }, () => ({
+    sprite: scene.add
+      .image(
+        Math.random() * CONFIG.width,
+        Math.random() * CONFIG.height,
+        BUBBLE,
+        Math.floor(Math.random() * BUBBLE_KINDS),
+      )
+      .setAlpha(0.2 + Math.random() * 0.25),
+    rise: 0.008 + Math.random() * 0.018,
+    phase: Math.random() * Math.PI * 2,
+  }));
+  // 움직임을 줄이도록 설정한 사용자에게는 멈춘 그림으로 둔다.
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const update = (time: number, delta: number): void => {
+    for (const b of bubbles) {
+      b.sprite.y -= b.rise * delta;
+      b.sprite.x += Math.sin(b.phase + time / 900) * 0.01 * delta;
+      if (b.sprite.y < -8) b.sprite.setPosition(Math.random() * CONFIG.width, CONFIG.height + 8);
+    }
+  };
+  scene.events.on('update', update);
+  scene.events.once('shutdown', () => scene.events.off('update', update));
 }
 
 export function drawStarfield(scene: Phaser.Scene): void {
