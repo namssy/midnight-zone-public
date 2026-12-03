@@ -16,7 +16,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
-    setupStage(this);
+    setupStage(this, { bubbles: true });
     this.events.once('shutdown', clearPanel);
     music.play('calm');
     this.render(false);
@@ -32,7 +32,7 @@ export class TitleScene extends Phaser.Scene {
     showPanel(
       panel(
         '',
-        h('h1', {}, 'Midnight Zone'),
+        h('h1', {}, 'MIDNIGHT ZONE'),
         h('p', { class: 'accent' }, '심연'),
         h('p', { class: 'dim' }, '사방에서 몰려오는 심해 생물을 피해 오래 버티세요.'),
         h(
@@ -67,8 +67,14 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private nicknameEditor(current: string | null): HTMLElement {
-    const input = h('input', { type: 'text', maxlength: NICKNAME_MAX, value: current ?? '' });
-    const error = h('p', { class: 'warn' });
+    const input = h('input', {
+      type: 'text',
+      maxlength: NICKNAME_MAX,
+      value: current ?? '',
+      'aria-label': '닉네임',
+      autocomplete: 'nickname',
+    });
+    const error = h('p', { class: 'warn', role: 'alert' });
     const form = h(
       'form',
       { class: 'row' },

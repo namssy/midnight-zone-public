@@ -40,7 +40,7 @@ export class ReplayScene extends Phaser.Scene {
     this.playing = false;
     this.lastFrameAt = performance.now();
 
-    hud.show('리플레이', '✕');
+    hud.show('리플레이', 'close');
     hud.set(formatSeconds(0), 0);
     hud.onButton(this, () => this.scene.start('ranking'));
     listen(this, 'keydown', (event) => {
@@ -52,7 +52,7 @@ export class ReplayScene extends Phaser.Scene {
       clearPanel();
     });
 
-    showPanel(panel('bare', h('p', { class: 'dim' }, '불러오는 중…')));
+    showPanel(panel('bare', h('p', { class: 'dim', role: 'status' }, '불러오는 중…')));
     api.replay(data.runId).then(
       (replay) => {
         if (visit === this.visit) this.loaded(replay);
@@ -143,11 +143,17 @@ export class ReplayScene extends Phaser.Scene {
       showPanel(
         panel(
           '',
+          h('h2', {}, '리플레이 끝'),
           h('p', { class: 'big' }, `${formatSeconds(this.state.tick)}초`),
           h(
             'div',
             { class: 'row' },
-            replay && h('button', { type: 'button', onClick: () => this.start(replay) }, '다시 보기'),
+            replay &&
+              h(
+                'button',
+                { class: 'with-play', type: 'button', onClick: () => this.start(replay) },
+                '다시 보기',
+              ),
             h(
               'button',
               { class: 'primary', type: 'button', onClick: () => this.scene.start('ranking') },

@@ -58,7 +58,7 @@ export class GameOverScene extends Phaser.Scene {
           h('button', { type: 'button', onClick: () => this.leaveTo('ranking') }, '랭킹'),
           h('button', { type: 'button', onClick: () => this.leaveTo('title') }, '타이틀'),
         ),
-        h('p', { class: 'dim' }, 'Space / Enter: 다시 하기'),
+        h('p', { class: 'dim keys' }, 'Space / Enter: 다시 하기'),
       ),
     );
   }
@@ -76,24 +76,29 @@ export class GameOverScene extends Phaser.Scene {
             : '일시정지 허용량을 넘어 이 판은 기록되지 않았습니다.',
         );
       case 'pending':
-        return h('p', { class: 'dim' }, '기록 제출 중…');
+        return h('p', { class: 'dim', role: 'status' }, '기록 제출 중…');
       case 'failed':
         if (state.retryable) {
           return h(
             'p',
-            { class: 'warn' },
+            { class: 'warn', role: 'alert' },
             '기록을 제출하지 못했습니다. ',
             h('button', { class: 'link', type: 'button', onClick: () => submission.retry() }, '재시도'),
           );
         }
         return h(
           'p',
-          { class: 'warn' },
+          { class: 'warn', role: 'alert' },
           REJECT_MESSAGES[state.code] ?? `기록이 거부되었습니다 (${state.code}).`,
         );
       case 'done':
         if (state.nickname !== null) {
-          return h('p', {}, h('span', { class: 'accent' }, state.nickname), ` · 현재 ${state.run.rank}위`);
+          return h(
+            'p',
+            { role: 'status' },
+            h('span', { class: 'accent' }, state.nickname),
+            ` · 현재 ${state.run.rank}위`,
+          );
         }
         return this.nicknameForm(state.run.rank);
     }
@@ -101,9 +106,15 @@ export class GameOverScene extends Phaser.Scene {
 
   private nicknameForm(rank: number): HTMLElement {
     const { submission } = this.result;
-    const input = h('input', { type: 'text', maxlength: NICKNAME_MAX, placeholder: '닉네임 (2~12자)' });
+    const input = h('input', {
+      type: 'text',
+      maxlength: NICKNAME_MAX,
+      placeholder: '닉네임 (2~12자)',
+      'aria-label': '닉네임',
+      autocomplete: 'nickname',
+    });
     const button = h('button', { class: 'primary', type: 'submit' }, '등록');
-    const error = h('p', { class: 'warn' });
+    const error = h('p', { class: 'warn', role: 'alert' });
     const form = h('form', { class: 'row' }, input, button);
     form.addEventListener('submit', (event) => {
       event.preventDefault();

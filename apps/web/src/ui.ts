@@ -76,12 +76,25 @@ export function listen(
   scene.events.once('shutdown', () => target.removeEventListener(type, handler as EventListener));
 }
 
+/** HUD 오른쪽 버튼의 모양과 화면 낭독기용 이름. */
+const HUD_BUTTONS = {
+  pause: '일시정지',
+  play: '계속하기',
+  close: '리플레이 닫기',
+} as const;
+export type HudButton = keyof typeof HUD_BUTTONS;
+
 export const hud = {
-  /** @param button HUD 오른쪽 버튼의 글자. 누르면 onButton으로 등록한 동작을 한다. */
-  show(label: string, button: string): void {
+  /** @param button HUD 오른쪽 버튼의 종류. 누르면 onButton으로 등록한 동작을 한다. */
+  show(label: string, button: HudButton): void {
     document.getElementById('hud')!.hidden = false;
     document.getElementById('hud-label')!.textContent = label;
-    document.getElementById('hud-button')!.textContent = button;
+    hud.setButton(button);
+  },
+  setButton(button: HudButton): void {
+    const element = document.getElementById('hud-button')!;
+    element.dataset.icon = button;
+    element.setAttribute('aria-label', HUD_BUTTONS[button]);
   },
   hide(): void {
     document.getElementById('hud')!.hidden = true;

@@ -19,11 +19,11 @@ FONTS = os.path.join(ROOT, "assets", "fonts")
 OUT = os.path.join(ROOT, "apps", "web", "public")
 
 W, H = 1200, 630
-TEXT = (232, 236, 255, 255)
-ACCENT = (111, 227, 255, 255)
-DIM = (141, 149, 184, 255)
-SHADOW = (3, 6, 14, 255)
-ICON_BG = (5, 6, 13, 255)
+TEXT = (223, 246, 255, 255)
+ACCENT = (255, 226, 122, 255)
+DIM = (127, 163, 184, 255)
+SHADOW = (5, 11, 20, 255)
+ICON_BG = (5, 11, 20, 255)
 
 
 def sprite(name):

@@ -88,10 +88,10 @@ export class PlayScene extends Phaser.Scene {
 
     // 잔잔한 곡으로 시작한다. 타이틀에서 넘어왔으면 끊지 않고 이어진다.
     music.play('calm');
-    hud.show('', 'Ⅱ');
+    hud.show('', 'pause');
     hud.set(formatSeconds(0), 0);
     hud.onButton(this, () => this.togglePause());
-    showPanel(panel('bare', h('div', { class: 'big' }, '준비')));
+    showPanel(panel('bare', h('div', { class: 'big', role: 'status' }, '준비')));
 
     listen(this, 'keydown', (event) => {
       if (event.repeat) return;
@@ -240,6 +240,7 @@ export class PlayScene extends Phaser.Scene {
     this.phase = 'paused';
     music.setGamePaused(true);
     this.countdownText = null;
+    hud.setButton('play');
 
     const time = h('p', { class: 'big' });
     const note = h('p', {});
@@ -256,7 +257,11 @@ export class PlayScene extends Phaser.Scene {
         h(
           'div',
           { class: 'row' },
-          h('button', { class: 'primary', type: 'button', onClick: () => this.resume() }, '계속하기'),
+          h(
+            'button',
+            { class: 'primary with-play', type: 'button', onClick: () => this.resume() },
+            '계속하기',
+          ),
           h('button', { type: 'button', onClick: () => this.scene.start('title') }, '그만두기'),
           musicToggleButton(this),
         ),
@@ -287,9 +292,10 @@ export class PlayScene extends Phaser.Scene {
     this.phase = 'countdown';
     this.phaseStartedAt = performance.now();
     this.pauseInfo = null;
+    hud.setButton('pause');
     this.countdownText = h(
       'div',
-      { class: 'huge' },
+      { class: 'huge', 'aria-hidden': 'true' },
       String(Math.ceil(CONFIG.pause.resumeCountdownMs / 1000)),
     );
     showPanel(panel('bare', this.countdownText));
