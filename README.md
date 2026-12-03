@@ -64,6 +64,7 @@ pnpm build
 | `PORT`, `HOST` | `3000`, `0.0.0.0` | 듣는 주소 |
 | `DB_PATH` | `./data/game.db` | SQLite 파일. 없으면 만들고 마이그레이션을 적용한다 |
 | `WEB_DIST` | `apps/web/dist` | 함께 제공할 웹 빌드 폴더 |
+| `PUBLIC_URL` | 요청의 Host | 사이트의 공개 주소 (`https://example.com`). 링크 미리보기 메타 태그(`og:url`, `og:image`)의 절대 주소에 쓴다. 비우면 요청의 프로토콜과 Host로 만든다 |
 | `TRUST_PROXY` | 꺼짐 | 앞에 있는 리버스 프록시의 단계 수 (`1` 등). 그 단계까지만 `X-Forwarded-For`를 믿는다. 프록시 없이 직접 노출할 때는 켜지 않는다 |
 
 ### 결정론 확인과 난이도 측정
@@ -115,6 +116,7 @@ assets/sprites/        도트 스프라이트 (PNG)
 assets/fonts/          한글 도트 글꼴 Galmuri11
 assets/music/          배경음악 (Suno AI 생성)
 tools/gen_sprites.py   스프라이트 생성 스크립트
+tools/gen_og.py        링크 미리보기 이미지(og.png)와 홈 화면 아이콘 생성 스크립트
 ```
 
 ### 스프라이트

@@ -1,4 +1,5 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import { CONFIG, INPUT_MAX, RULESET_VERSION } from '@game/core';
@@ -13,6 +14,11 @@ export interface AppOptions {
   now?: () => number;
   /** 웹 빌드 결과물 폴더. 있으면 정적 파일로 함께 제공한다. */
   webDist?: string | undefined;
+  /**
+   * 사이트의 공개 주소 (예: https://example.com). 링크 미리보기 메타 태그의 절대 주소에 쓴다.
+   * 없으면 요청의 프로토콜과 Host로 만든다.
+   */
+  publicUrl?: string | undefined;
   /**
    * 앞에 있는 리버스 프록시의 단계 수. 0이면 프록시를 믿지 않는다.
    * 단계 수만큼만 X-Forwarded-For를 믿으므로, 클라이언트가 헤더에 넣어 보낸 가짜 IP는 무시된다.
@@ -53,6 +59,12 @@ const submitSchema = z.object({
 });
 
 const nicknameBodySchema = z.object({ sessionId: sessionIdSchema, nickname: nicknameSchema });
+
+/** 링크 미리보기 크롤러는 상대 경로를 받아들이지 않으므로 이 태그들의 경로를 절대 주소로 바꾼다. */
+const ABSOLUTE_META = /(<meta (?:property|name)="(?:og:url|og:image|twitter:image)" content=")(\/[^"]*")/g;
+/** Host 헤더는 클라이언트가 보낸 값이라, HTML에 넣기 전에 호스트 이름 모양인지 확인한다. */
+const SAFE_HOST = /^[a-z0-9.-]+(?::\d+)?$/i;
+
 const runIdParamsSchema = z.object({ id: z.coerce.number().int().positive() });
 
 export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
@@ -111,6 +123,19 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   });
 
   if (options.webDist !== undefined && existsSync(options.webDist)) {
+    const indexPath = join(options.webDist, 'index.html');
+    if (existsSync(indexPath)) {
+      const indexHtml = readFileSync(indexPath, 'utf8');
+      const fixedOrigin = options.publicUrl?.replace(/\/+$/, '');
+      for (const url of ['/', '/index.html']) {
+        app.get(url, (request, reply) => {
+          const origin =
+            fixedOrigin ?? (SAFE_HOST.test(request.host) ? `${request.protocol}://${request.host}` : undefined);
+          const html = origin === undefined ? indexHtml : indexHtml.replace(ABSOLUTE_META, `$1${origin}$2`);
+          return reply.type('text/html; charset=utf-8').header('cache-control', 'no-cache').send(html);
+        });
+      }
+    }
     await app.register(fastifyStatic, { root: options.webDist });
   }
   app.setNotFoundHandler((_request, reply) =>

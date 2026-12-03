@@ -7,6 +7,9 @@ import {
   step,
   type InputRle,
 } from '@game/core';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -438,5 +441,56 @@ describe('rate limiting', () => {
     // 다른 실제 IP는 영향을 받지 않는다.
     expect((await request('203.0.113.8')).statusCode).toBe(200);
     await proxied.close();
+  });
+});
+
+describe('웹 페이지의 링크 미리보기 메타 태그', () => {
+  let webDist: string;
+  let web: FastifyInstance;
+
+  const html =
+    '<meta property="og:url" content="/" /><meta property="og:image" content="/og.png" />' +
+    '<meta name="twitter:image" content="/og.png" /><link rel="apple-touch-icon" href="/apple-touch-icon.png" />';
+
+  beforeEach(() => {
+    webDist = mkdtempSync(join(tmpdir(), 'web-dist-'));
+    writeFileSync(join(webDist, 'index.html'), html);
+  });
+
+  afterEach(async () => {
+    await web.close();
+    rmSync(webDist, { recursive: true });
+  });
+
+  const page = async (headers: Record<string, string> = {}, url = '/') =>
+    (await web.inject({ method: 'GET', url, headers })).body;
+
+  it('요청의 Host로 절대 주소를 만들고, 다른 경로는 건드리지 않는다', async () => {
+    web = await buildApp({ db, webDist, rateLimit: false });
+    for (const url of ['/', '/index.html']) {
+      const body = await page({ host: 'game.example.com' }, url);
+      expect(body).toContain('property="og:url" content="http://game.example.com/"');
+      expect(body).toContain('property="og:image" content="http://game.example.com/og.png"');
+      expect(body).toContain('name="twitter:image" content="http://game.example.com/og.png"');
+      expect(body).toContain('href="/apple-touch-icon.png"');
+    }
+  });
+
+  it('믿는 프록시가 알려 준 프로토콜을 쓴다', async () => {
+    web = await buildApp({ db, webDist, rateLimit: false, trustProxyHops: 1 });
+    const body = await page({ host: 'game.example.com', 'x-forwarded-proto': 'https' });
+    expect(body).toContain('content="https://game.example.com/og.png"');
+  });
+
+  it('공개 주소가 설정되어 있으면 Host 대신 그 값을 쓴다', async () => {
+    web = await buildApp({ db, webDist, rateLimit: false, publicUrl: 'https://midnight.example/' });
+    const body = await page({ host: 'other.example.com' });
+    expect(body).toContain('content="https://midnight.example/og.png"');
+    expect(body).not.toContain('other.example.com');
+  });
+
+  it('호스트 이름 모양이 아닌 Host는 HTML에 넣지 않는다', async () => {
+    web = await buildApp({ db, webDist, rateLimit: false });
+    expect(await page({ host: 'evil"><script>' })).toBe(html);
   });
 });
