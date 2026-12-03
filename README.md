@@ -65,7 +65,7 @@ apps/server     Fastify + SQLite(Drizzle) + zod. 세션 발급, 리플레이 검
 
 ## 어떻게 만들었나
 
-AI 코딩 에이전트([Claude Code](https://claude.com/claude-code))와 함께 만들었다. 사람이 방향과 제약을 정하고, 에이전트가 설계안을 내고 구현하고 검증했다. 코드를 받아 적게 하는 대신 **결정을 누가 했는지 남기고, 결과를 눈으로 확인할 수 있게 만드는 데** 신경을 썼다.
+AI 코딩 에이전트와 함께 만들었다. 설계, 구현, 검증은 [Claude Code](https://claude.com/claude-code)로 했고 도트 그림은 [Codex](https://openai.com/codex/)로 찍었다. 사람이 방향과 제약을 정하고, 에이전트가 설계안을 내고 구현하고 검증했다. 코드를 받아 적게 하는 대신 **결정을 누가 했는지 남기고, 결과를 눈으로 확인할 수 있게 만드는 데** 신경을 썼다.
 
 ### 1. 설계 문서를 먼저 쓰고, 구현 전에 두 번 검토했다
 
@@ -95,7 +95,8 @@ AI 코딩 에이전트([Claude Code](https://claude.com/claude-code))와 함께 
 
 ### 3. 그림과 소리도 코드로 다룰 수 있게 했다
 
-- **스프라이트**는 그림 파일을 직접 그리지 않고 Python 스크립트 안의 문자 그림과 팔레트로 만든다 ([`tools/gen_sprites.py`](tools/gen_sprites.py)). 고치려면 글자를 바꾸고 다시 실행한다
+- **도트는 Codex로 찍었다.** 그림 도구로 그리지 않고 에이전트가 픽셀을 코드로 찍게 했다. 그래서 그림도 코드처럼 diff로 검토하고 다시 만들 수 있다
+- **스프라이트**는 Python 스크립트 안의 문자 그림과 팔레트로 만든다 ([`tools/gen_sprites.py`](tools/gen_sprites.py)). 고치려면 글자를 바꾸고 다시 실행한다
 - **잠수정의 방향 전환**은 50프레임이 필요한데, 측면과 정면 그림 몇 장을 돌려서 만들고 뭉개지는 대각선 프레임만 스크립트에서 보정한다 ([`tools/gen_sub_poses.py`](tools/gen_sub_poses.py))
 - **링크 미리보기 이미지와 아이콘**도 게임 스프라이트와 글꼴로 조합해 만든다 ([`tools/gen_og.py`](tools/gen_og.py))
 - **배경음악**은 Suno AI로 만든 곡이다. 받은 파일의 코덱(Opus)이 iOS Safari에서 재생되지 않을 수 있어 AAC로 다시 인코딩했다
