@@ -88,21 +88,35 @@ describe('modes', () => {
 });
 
 describe('difficulty curve', () => {
-  it('grows slowly for 40 seconds, then fast, up to the cap', () => {
+  const EASY = 2100; // 35초
+
+  it('grows slowly for 35 seconds, then faster, up to the cap', () => {
+    expect(ITEM_CONFIG.easyTicks).toBe(EASY);
     expect(itemTargetBulletCount(0)).toBe(16);
-    expect(itemTargetBulletCount(149)).toBe(16);
-    expect(itemTargetBulletCount(150)).toBe(17);
-    expect(itemTargetBulletCount(2400)).toBe(32);
-    expect(itemTargetBulletCount(2400 + ITEM_CONFIG.spawn.hardTicksPerExtra)).toBe(33);
+    expect(itemTargetBulletCount(99)).toBe(16);
+    expect(itemTargetBulletCount(100)).toBe(17);
+    expect(itemTargetBulletCount(EASY)).toBe(37);
+    expect(itemTargetBulletCount(EASY + ITEM_CONFIG.spawn.hardTicksPerExtra)).toBe(38);
+    expect(itemTargetBulletCount(60 * 60)).toBe(78);
     expect(itemTargetBulletCount(1_000_000)).toBe(ITEM_CONFIG.spawn.maxCount);
+  });
+
+  it('does not jump much where the pressure phase starts', () => {
+    // 압박 구간의 탄 수 증가 속도는 수월 구간의 3배를 넘지 않는다 (예전에는 10배였다).
+    const { easyTicksPerExtra, hardTicksPerExtra } = ITEM_CONFIG.spawn;
+    expect(easyTicksPerExtra / hardTicksPerExtra).toBeLessThanOrEqual(3);
+    const { baseSpeed, easyEndSpeed, maxSpeed, maxSpeedTick } = ITEM_CONFIG.bullet;
+    const easySlope = (easyEndSpeed - baseSpeed) / EASY;
+    const hardSlope = (maxSpeed - easyEndSpeed) / (maxSpeedTick - EASY);
+    expect(hardSlope / easySlope).toBeLessThanOrEqual(1.1);
   });
 
   it('raises bullet speed piecewise linearly', () => {
     expect(itemBulletSpeed(0)).toBe(1.3);
-    expect(itemBulletSpeed(2400)).toBeCloseTo(1.6, 10);
+    expect(itemBulletSpeed(EASY)).toBeCloseTo(1.5, 10);
     expect(itemBulletSpeed(ITEM_CONFIG.bullet.maxSpeedTick)).toBeCloseTo(3.0, 10);
     expect(itemBulletSpeed(1_000_000)).toBe(3.0);
-    for (let tick = 1; tick < 6000; tick++) {
+    for (let tick = 1; tick < 20000; tick++) {
       expect(itemBulletSpeed(tick)).toBeGreaterThanOrEqual(itemBulletSpeed(tick - 1));
     }
   });
@@ -111,8 +125,8 @@ describe('difficulty curve', () => {
     expect(itemFastPercent(0)).toBe(0);
     expect(itemFastPercent(1199)).toBe(0);
     expect(itemFastPercent(1200)).toBe(12);
-    expect(itemFastPercent(2400)).toBe(12);
-    expect(itemFastPercent(2400 + 180)).toBe(13);
+    expect(itemFastPercent(EASY)).toBe(12);
+    expect(itemFastPercent(EASY + 180)).toBe(13);
     expect(itemFastPercent(1_000_000)).toBe(25);
     const state = createGame(3, 'item');
     for (let i = 0; i < 1199 && !state.dead; i++) {
@@ -122,10 +136,10 @@ describe('difficulty curve', () => {
     }
   });
 
-  it('spaces items further apart after 40 seconds', () => {
+  it('spaces items further apart after 35 seconds', () => {
     expect(itemPickupInterval(0)).toBe(300);
-    expect(itemPickupInterval(2400)).toBe(300);
-    expect(itemPickupInterval(2400 + 100)).toBe(310);
+    expect(itemPickupInterval(EASY)).toBe(300);
+    expect(itemPickupInterval(EASY + 100)).toBe(310);
     expect(itemPickupInterval(1_000_000)).toBe(540);
     expect(ITEM_CONFIG.pickup.lifeTicks).toBeLessThanOrEqual(ITEM_CONFIG.pickup.easyInterval);
   });

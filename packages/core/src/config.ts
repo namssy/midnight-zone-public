@@ -15,7 +15,7 @@ export const GAME_MODES: readonly GameMode[] = ['classic', 'item'];
  */
 export const RULESET_VERSIONS: Readonly<Record<GameMode, number>> = {
   classic: RULESET_VERSION,
-  item: 2,
+  item: 3,
 };
 
 export function isGameMode(value: unknown): value is GameMode {
@@ -92,25 +92,25 @@ export type ItemKind = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
  * 여기 값이나 아이템전 로직을 바꾸면 RULESET_VERSIONS.item을 올리고 골든 리플레이를 다시 만든다.
  */
 export const ITEM_CONFIG = {
-  /** 이 틱까지가 수월 구간, 그 뒤가 압박 구간이다 (40초). */
-  easyTicks: 40 * TICK_RATE,
+  /** 이 틱까지가 수월 구간, 그 뒤가 압박 구간이다 (35초). */
+  easyTicks: 35 * TICK_RATE,
 
   spawn: {
     /** 수월 구간: initialCount + floor(tick / easyTicksPerExtra). */
     initialCount: 16,
-    easyTicksPerExtra: 150,
+    easyTicksPerExtra: 100,
     /** 압박 구간: 수월 구간의 마지막 값 + floor((tick - easyTicks) / hardTicksPerExtra). */
-    hardTicksPerExtra: 15,
+    hardTicksPerExtra: 36,
     maxCount: 200,
   },
 
   bullet: {
     /** 틱당 이동 거리 (px). 수월 구간은 baseSpeed에서 easyEndSpeed까지, 그 뒤는 maxSpeed까지 선형으로 오른다. */
     baseSpeed: 1.3,
-    easyEndSpeed: 1.6,
+    easyEndSpeed: 1.5,
     maxSpeed: 3.0,
-    /** maxSpeed에 닿는 틱 (75초). */
-    maxSpeedTick: 75 * TICK_RATE,
+    /** maxSpeed에 닿는 틱 (300초). 수월 구간과 기울기가 거의 같아 속도는 꺾이지 않는다. */
+    maxSpeedTick: 300 * TICK_RATE,
     /** 빠른탄 확률 (%). 처음에는 없고, fastFromTick부터 fastPercent, 압박 구간에서는 fastTicksPerExtra마다 1씩 올라 fastMaxPercent까지. */
     fastFromTick: 20 * TICK_RATE,
     fastPercent: 12,
