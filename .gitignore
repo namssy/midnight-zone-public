@@ -10,3 +10,4 @@ data/
 .playwright-mcp/
 # 공개하지 않는 메모 (배포 환경 등)
 docs/private/
+__pycache__/

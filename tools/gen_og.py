@@ -81,7 +81,7 @@ def og():
     text(draw, (80, 170), "MIDNIGHT", font("Galmuri11-Bold.woff2", 110), TEXT, 6)
     text(draw, (80, 285), "ZONE", font("Galmuri11-Bold.woff2", 110), TEXT, 6)
     text(draw, (84, 415), "심연", font("Galmuri11-Bold.woff2", 55), ACCENT, 4)
-    text(draw, (84, 500), "한 번 닿으면 끝. 얼마나 버틸 수 있을까?", font("Galmuri11.woff2", 33), DIM, 2)
+    text(draw, (84, 500), "한 번 닿으면 끝.", font("Galmuri11.woff2", 55), TEXT, 4)
     return img.convert("RGB")
 
 
