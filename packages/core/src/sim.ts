@@ -61,6 +61,13 @@ export interface ItemState {
   /** 미끼가 놓인 자리. decoy가 0이면 뜻이 없다. */
   decoyX: number;
   decoyY: number;
+  /**
+   * 소나와 해일이 지워 목표 총알 수에서 빼 둔 수. 지운 직후 heldFrom이고,
+   * refillTicks가 rampTicks 아래로 내려가면 0까지 선형으로 줄어든다.
+   */
+  held: number;
+  heldFrom: number;
+  refillTicks: number;
 }
 
 export interface GameState {
@@ -105,6 +112,9 @@ export function createGame(seed: number, mode: GameMode = 'classic'): GameState 
             boost: 0,
             decoyX: 0,
             decoyY: 0,
+            held: 0,
+            heldFrom: 0,
+            refillTicks: 0,
           }
         : null,
     tick: 0,
@@ -292,6 +302,28 @@ function clearBulletsNear(state: GameState, x: number, y: number, radius: number
   return cleared;
 }
 
+/**
+ * 지운 총알을 바로 다시 만들지 않도록 목표 수에서 빼 둔다. 아직 덜 돌아온 수에 더하고,
+ * 되돌리는 시간은 처음 값으로 갱신한다.
+ */
+function holdCleared(items: ItemState, cleared: number): number {
+  if (cleared === 0) return 0;
+  items.held += cleared;
+  items.heldFrom = items.held;
+  items.refillTicks = ITEM_CONFIG.refill.holdTicks + ITEM_CONFIG.refill.rampTicks;
+  return cleared;
+}
+
+/** 빼 둔 수를 되돌린다: 버티는 동안은 그대로, 그 뒤 ceil(heldFrom * 남은 틱 / rampTicks). 마지막 틱에 0이 된다. */
+function releaseHeld(items: ItemState): void {
+  if (items.refillTicks <= 0) return;
+  items.refillTicks--;
+  const { rampTicks } = ITEM_CONFIG.refill;
+  if (items.refillTicks >= rampTicks) return;
+  const n = items.heldFrom * items.refillTicks + rampTicks - 1;
+  items.held = (n - (n % rampTicks)) / rampTicks;
+}
+
 /** 아이템 효과를 발동한다. 지운 총알 수를 돌려준다. */
 function applyItem(state: GameState, items: ItemState, kind: ItemKind): number {
   const { x, y } = state.player;
@@ -300,11 +332,11 @@ function applyItem(state: GameState, items: ItemState, kind: ItemKind): number {
   } else if (kind === ITEM_SHRINK) {
     items.shrink = ITEM_CONFIG.shrink.ticks;
   } else if (kind === ITEM_SONAR) {
-    return clearBulletsNear(state, x, y, ITEM_CONFIG.sonar.clearRadius);
+    return holdCleared(items, clearBulletsNear(state, x, y, ITEM_CONFIG.sonar.clearRadius));
   } else if (kind === ITEM_TSUNAMI) {
     const cleared = state.bullets.length;
     state.bullets.length = 0;
-    return cleared;
+    return holdCleared(items, cleared);
   } else if (kind === ITEM_SLOW) {
     items.slow = ITEM_CONFIG.slow.ticks;
   } else if (kind === ITEM_INK) {
@@ -387,7 +419,7 @@ function tickEffects(items: ItemState, events: GameEvent[]): void {
 
 /**
  * 아이템전의 한 틱. 순서도 규칙의 일부다:
- * 플레이어 이동 → 아이템 획득 → 총알 이동·제거 → 총알 생성 → 피격 판정(실드) → 아이템 수명·등장 → 효과 시간 감소.
+ * 플레이어 이동 → 아이템 획득 → 총알 이동·제거 → 총알 생성 → 피격 판정(실드) → 아이템 수명·등장 → 효과 시간 감소 → 빼 둔 총알 수 되돌리기.
  * 효과는 먹은 틱의 남은 단계부터 적용된다 (부스터는 다음 틱의 이동부터).
  */
 function stepItemMode(state: GameState, items: ItemState, input: number, events: GameEvent[]): void {
@@ -397,7 +429,7 @@ function stepItemMode(state: GameState, items: ItemState, input: number, events:
   collectPickup(state, items, events);
   moveBullets(state, items.slow > 0 ? ITEM_CONFIG.slow.speedFactor : 1);
 
-  const target = itemTargetBulletCount(state.tick);
+  const target = itemTargetBulletCount(state.tick) - items.held;
   const params: SpawnParams = {
     aimX: items.decoy > 0 ? items.decoyX : state.player.x,
     aimY: items.decoy > 0 ? items.decoyY : state.player.y,
@@ -427,6 +459,7 @@ function stepItemMode(state: GameState, items: ItemState, input: number, events:
   if (!state.dead) {
     updatePickup(state, items, events);
     tickEffects(items, events);
+    releaseHeld(items);
   }
 }
 
@@ -519,6 +552,9 @@ export function hashState(state: GameState): string {
     mixInt(items.boost);
     mixFloat(items.decoyX);
     mixFloat(items.decoyY);
+    mixInt(items.held);
+    mixInt(items.heldFrom);
+    mixInt(items.refillTicks);
   }
   return (hash >>> 0).toString(16).padStart(8, '0');
 }

@@ -28,6 +28,8 @@ import {
   step,
 } from '../src/index.ts';
 
+const REFILL_TICKS = ITEM_CONFIG.refill.holdTicks + ITEM_CONFIG.refill.rampTicks;
+
 /** 플레이어 자리에 아이템을 놓고 한 틱 진행해 먹게 한다. */
 function grab(state: GameState, kind: ItemKind): GameEvent[] {
   state.items!.pickup = { kind, x: state.player.x, y: state.player.y, life: 100 };
@@ -58,6 +60,9 @@ describe('modes', () => {
       slow: 0,
       ink: 0,
       decoy: 0,
+      held: 0,
+      heldFrom: 0,
+      refillTicks: 0,
       boost: 0,
     });
   });
@@ -243,7 +248,66 @@ describe('clearing items', () => {
     expect(count).toBeGreaterThan(10);
     const events = grab(state, ITEM_TSUNAMI);
     expect(events).toContainEqual(expect.objectContaining({ type: 'item-pickup', cleared: count }));
-    expect(state.bullets.length).toBe(events.filter((e) => e.type === 'spawn').length);
+    expect(events.filter((e) => e.type === 'spawn')).toHaveLength(0);
+    expect(state.bullets.length).toBe(0);
+  });
+
+  it('refills bullets cleared by the tsunami gradually instead of at once', () => {
+    const state = createGame(1, 'item');
+    for (let i = 0; i < 60 * 60; i++) {
+      step(state, 0);
+      state.dead = false;
+    }
+    const items = state.items!;
+    items.pickup = null;
+    items.nextPickupTick = Number.MAX_SAFE_INTEGER;
+    const count = state.bullets.length;
+    grab(state, ITEM_TSUNAMI);
+    // 먹은 틱의 끝에서 한 틱 몫을 되돌렸지만, 올림이라 한 틱 만에는 줄지 않는다.
+    expect(items.held).toBe(count);
+    expect(items.refillTicks).toBe(REFILL_TICKS - 1);
+
+    // 피격된 틱은 되돌리지 않으므로 (실제로는 거기서 끝난다) 틱 수 대신 남은 틱으로 진행한다.
+    const stepUntil = (ticksLeft: number): void => {
+      while (items.refillTicks > ticksLeft) {
+        step(state, 0);
+        state.dead = false;
+      }
+    };
+    // 버티는 동안은 그사이 늘어난 목표 수만큼만 생긴다.
+    stepUntil(ITEM_CONFIG.refill.rampTicks);
+    expect(items.held).toBe(count);
+    expect(state.bullets.length).toBeLessThanOrEqual(itemTargetBulletCount(state.tick) - count);
+
+    // 되돌리는 시간의 절반이 지나면 빼 둔 수도 절반이고, 총알은 그만큼 덜 차 있다.
+    stepUntil(ITEM_CONFIG.refill.rampTicks / 2);
+    expect(items.held).toBe(Math.ceil(count / 2));
+    expect(state.bullets.length).toBeLessThanOrEqual(itemTargetBulletCount(state.tick) - items.held + 2);
+
+    stepUntil(0);
+    expect(items.held).toBe(0);
+    expect(items.refillTicks).toBe(0);
+  });
+
+  it('holds back bullets cleared by the sonar too, and stacks with later clears', () => {
+    const state = createGame(1, 'item');
+    const radius = ITEM_CONFIG.sonar.clearRadius;
+    placeBullet(state, radius - 5, 0);
+    placeBullet(state, 0, radius - 5);
+    grab(state, ITEM_SONAR);
+    expect(state.items).toMatchObject({ held: 2, heldFrom: 2, refillTicks: REFILL_TICKS - 1 });
+
+    for (let i = 0; i < 3; i++) placeBullet(state, radius - 5, i);
+    grab(state, ITEM_SONAR);
+    // 남은 2에 새로 지운 3을 더하고, 되돌리는 시간은 처음 값으로 갱신한다.
+    expect(state.items).toMatchObject({ held: 5, heldFrom: 5, refillTicks: REFILL_TICKS - 1 });
+  });
+
+  it('does not hold back bullets cleared by a shield', () => {
+    const state = createGame(1, 'item');
+    placeBullet(state, 0, 0);
+    step(state, 0);
+    expect(state.items).toMatchObject({ shields: 0, held: 0, refillTicks: 0 });
   });
 });
 

@@ -105,7 +105,7 @@ const effectChips = new Map<ItemKind, EffectChip>();
 /**
  * 상태 표시등(hud_effects.png)의 열. 먹는 아이템(items.png)과 다른 그림을 쓴다:
  * HUD가 게임 화면 위에 얹히므로, 같은 그림이면 상태 표시를 먹을 수 있는 아이템으로 착각한다.
- * 소나 펄스와 해일은 먹는 순간 끝나서 상태가 없다.
+ * 소나 펄스와 해일은 먹는 순간 끝나서 표시할 상태가 없다 (지운 총알이 천천히 다시 차오르는 것은 표시하지 않는다).
  */
 const STATUS_COLUMNS: Readonly<Partial<Record<ItemKind, number>>> = { 0: 0, 1: 1, 4: 2, 5: 3, 6: 4, 7: 5 };
 const statusIcon = (kind: ItemKind): HTMLElement =>
