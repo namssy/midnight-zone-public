@@ -6,12 +6,13 @@
  *   unhide <runId...>                               숨김 해제
  *   hide-nickname <nickname>                        닉네임 단위 일괄 숨김
  *   unhide-nickname <nickname>                      닉네임 단위 일괄 해제
+ *   flagged                                         금칙어에 걸리는 닉네임과 기록 수 (숨기지는 않는다)
  *   stats [--days N]                                최근 N일의 방문과 플레이 집계 (기본 14일)
  */
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { TICK_RATE } from '@game/core';
-import { and, desc, eq, inArray, type SQL } from 'drizzle-orm';
+import { isNicknameBanned, TICK_RATE } from '@game/core';
+import { and, count, desc, eq, inArray, isNotNull, type SQL } from 'drizzle-orm';
 import { openDb } from './db/index.ts';
 import { runs } from './db/schema.ts';
 import { Stats } from './stats.ts';
@@ -89,6 +90,19 @@ switch (command) {
     console.log(`${result.changes}건 변경`);
     break;
   }
+  case 'flagged': {
+    // 금칙어 목록을 넣기 전이나 고치기 전에 올라온 닉네임을 찾는다. 숨길지는 사람이 보고 정한다.
+    const rows = db
+      .select({ nickname: runs.nickname, runs: count(), hidden: runs.hidden })
+      .from(runs)
+      .where(isNotNull(runs.nickname))
+      .groupBy(runs.nickname, runs.hidden)
+      .all()
+      .filter((row) => row.nickname !== null && isNicknameBanned(row.nickname));
+    if (rows.length === 0) console.log('금칙어에 걸리는 닉네임이 없습니다.');
+    else console.table(rows);
+    break;
+  }
   case 'stats': {
     const days = Number(values.days);
     if (!Number.isInteger(days) || days <= 0) throw new Error('--days는 양의 정수로 주세요.');
@@ -125,6 +139,6 @@ switch (command) {
     break;
   }
   default:
-    console.log('사용법: cli <list|hide|unhide|hide-nickname|unhide-nickname|stats> [...]');
+    console.log('사용법: cli <list|hide|unhide|hide-nickname|unhide-nickname|flagged|stats> [...]');
     process.exitCode = command === undefined ? 0 : 1;
 }

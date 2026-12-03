@@ -396,6 +396,45 @@ describe('GET /api/rankings', () => {
   });
 });
 
+describe('닉네임 금칙어', () => {
+  it('금칙어 닉네임과 함께 낸 기록은 닉네임 없이 저장하고 그 사실을 알린다', async () => {
+    const run = await playAndSubmit('씨발');
+    expect(run.nicknameRejected).toBe(true);
+    expect(db.select().from(runs).where(eq(runs.id, run.runId)).get()?.nickname).toBeNull();
+    expect((await rankings()).entries).toEqual([]);
+
+    // 기록은 살아 있어서 다른 닉네임을 붙일 수 있다.
+    const response = await app.inject({
+      method: 'PUT',
+      url: `/api/runs/${run.runId}/nickname`,
+      payload: { sessionId: run.sessionId, nickname: '착한이름' },
+    });
+    expect(response.statusCode).toBe(200);
+    expect((await rankings()).entries.map((e) => e.nickname)).toEqual(['착한이름']);
+  });
+
+  it('보통 닉네임에는 nicknameRejected가 붙지 않는다', async () => {
+    const run = await playAndSubmit('테스터');
+    expect(run.nicknameRejected).toBeUndefined();
+  });
+
+  it('금칙어 닉네임은 붙일 수 없고, 거절된 뒤에도 다른 닉네임을 붙일 수 있다', async () => {
+    const run = await playAndSubmit();
+    const attach = (nickname: string) =>
+      app.inject({
+        method: 'PUT',
+        url: `/api/runs/${run.runId}/nickname`,
+        payload: { sessionId: run.sessionId, nickname },
+      });
+    for (const nickname of ['개새끼', 'f u c k', 'sh1t', 'ㅅㅂ']) {
+      const response = await attach(nickname);
+      expect(response.statusCode).toBe(422);
+      expect(response.json()).toEqual({ error: 'nickname-rejected' });
+    }
+    expect((await attach('시바견')).statusCode).toBe(200);
+  });
+});
+
 describe('게임 모드', () => {
   it('mode가 없는 세션 요청은 클래식이다', async () => {
     const session = await newSession();

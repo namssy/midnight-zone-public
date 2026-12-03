@@ -2,7 +2,7 @@ import { GAME_MODES, type GameMode } from '@game/core';
 import Phaser from 'phaser';
 import { isTouchDevice } from '../controls.ts';
 import { ITEM_INFO } from '../logic/items.ts';
-import { NICKNAME_MAX, normalizeNickname } from '../logic/nickname.ts';
+import { checkNickname, NICKNAME_MAX } from '../logic/nickname.ts';
 import { music, musicToggleButton } from '../music.ts';
 import { GameView, setupStage } from '../render/GameView.ts';
 import { loadMode, loadNickname, MODE_NAMES, saveMode, saveNickname } from '../storage.ts';
@@ -126,13 +126,13 @@ export class TitleScene extends Phaser.Scene {
     );
     form.addEventListener('submit', (event) => {
       event.preventDefault();
-      const nickname = normalizeNickname(input.value);
-      if (nickname === null) {
-        error.textContent = '닉네임은 2~12자의 글자, 숫자, 공백, _, - 만 쓸 수 있습니다.';
+      const checked = checkNickname(input.value);
+      if ('error' in checked) {
+        error.textContent = checked.error;
         return;
       }
       // 이미 올린 기록의 닉네임은 바뀌지 않는다. 다음 판부터 새 닉네임으로 올라간다.
-      saveNickname(nickname);
+      saveNickname(checked.nickname);
       this.render(false);
     });
     queueMicrotask(() => input.focus());

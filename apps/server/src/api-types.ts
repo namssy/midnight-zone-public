@@ -26,6 +26,11 @@ export interface RunResponse {
   ticks: number;
   /** 이 기록이 현재 랭킹에서 차지하는 순위 (1부터). */
   rank: number;
+  /**
+   * 함께 보낸 닉네임이 금칙어에 걸려 닉네임 없이 저장했다.
+   * 기록은 살아 있으므로 다른 닉네임을 붙이면 된다 (PUT /api/runs/:id/nickname).
+   */
+  nicknameRejected?: true;
 }
 
 export interface RankingEntry {
@@ -65,6 +70,7 @@ export type ApiErrorCode =
   | 'too-slow'
   | 'replay-invalid'
   | 'nickname-forbidden'
+  | 'nickname-rejected'
   | 'nickname-already-set'
   | 'internal';
 
