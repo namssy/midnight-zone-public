@@ -7,7 +7,11 @@ import { CONFIG, type GameState } from '../src/index.ts';
 const CANDIDATES = [0, 1, 2, 4, 8, 5, 9, 6, 10];
 const LOOKAHEAD = [4, 8, 14];
 
-export function botInput(state: GameState): number {
+/** 총알이 이만큼 멀면 충분히 안전하다고 보고 아이템을 우선한다 (거리 제곱). */
+const SAFE = 45 * 45;
+
+/** seek가 0보다 크면 화면의 아이템 쪽으로 끌린다 (아이템전의 골든 리플레이용). */
+export function botInput(state: GameState, seek = 0): number {
   const { speed } = CONFIG.player;
   let best = 0;
   let bestScore = -Infinity;
@@ -29,6 +33,13 @@ export function botInput(state: GameState): number {
       const cx = px - CONFIG.width / 2;
       const cy = py - CONFIG.height / 2;
       score -= (cx * cx + cy * cy) * 0.002;
+      const pickup = seek > 0 ? state.items?.pickup : null;
+      if (pickup) {
+        if (score > SAFE) score = SAFE;
+        const ix = pickup.x - px;
+        const iy = pickup.y - py;
+        score -= Math.sqrt(ix * ix + iy * iy) * seek;
+      }
     }
     if (score > bestScore) {
       bestScore = score;

@@ -147,8 +147,8 @@ export const music = {
   },
 
   /** 판의 진행(틱)에 맞는 곡을 튼다. 본편과 리플레이가 틱마다 불러도 된다. */
-  playForTick(tick: number): void {
-    const track: Track = tick >= INTENSE_FROM_TICK ? 'intense' : 'calm';
+  playForTick(tick: number, intenseFromTick: number = INTENSE_FROM_TICK): void {
+    const track: Track = tick >= intenseFromTick ? 'intense' : 'calm';
     if (wanted !== track) music.play(track);
   },
 

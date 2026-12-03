@@ -56,17 +56,21 @@ const visit = (client: Client) =>
   app.inject({ method: 'GET', url: '/', remoteAddress: client.ip, headers: headers(client) });
 
 /** 판을 시작하고, 가만히 있다가 맞을 때까지 플레이한 뒤 제출한다. */
-async function play(client: Client, options: { finish?: boolean; tamper?: boolean } = {}): Promise<void> {
+async function play(
+  client: Client,
+  options: { finish?: boolean; tamper?: boolean; mode?: 'classic' | 'item' } = {},
+): Promise<void> {
   const session: SessionResponse = (
     await app.inject({
       method: 'POST',
       url: '/api/sessions',
       remoteAddress: client.ip,
       headers: headers(client),
+      ...(options.mode === undefined ? {} : { payload: { mode: options.mode } }),
     })
   ).json();
   if (options.finish === false) return;
-  const state = createGame(session.seed);
+  const state = createGame(session.seed, session.mode);
   const inputs: number[] = [];
   while (!state.dead) {
     inputs.push(0);
@@ -115,6 +119,17 @@ describe('집계', () => {
       desktopVisitors: 1,
       botVisits: 0,
     });
+  });
+
+  it('아이템전으로 시작한 판과 끝낸 판을 따로 센다', async () => {
+    const phone = { ip: '203.0.113.7', userAgent: IPHONE };
+    await play(phone);
+    await play(phone, { mode: 'item' });
+    await play(phone, { mode: 'item', finish: false });
+    await play(phone, { mode: 'item', tamper: true });
+    await play({ ip: '192.0.2.1', userAgent: CRAWLER }, { mode: 'item' }); // 봇은 세지 않는다
+
+    expect(today()).toMatchObject({ sessions: 4, runs: 2, itemSessions: 3, itemRuns: 1, runsRejected: 1 });
   });
 
   it('같은 IP라도 브라우저가 다르면 다른 방문자로 본다', async () => {

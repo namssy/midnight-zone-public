@@ -1,12 +1,20 @@
+import { GAME_MODES, type GameMode } from '@game/core';
 import Phaser from 'phaser';
 import { isTouchDevice } from '../controls.ts';
+import { ITEM_INFO } from '../logic/items.ts';
 import { NICKNAME_MAX, normalizeNickname } from '../logic/nickname.ts';
 import { music, musicToggleButton } from '../music.ts';
 import { GameView, setupStage } from '../render/GameView.ts';
-import { loadNickname, saveNickname } from '../storage.ts';
+import { loadMode, loadNickname, MODE_NAMES, saveMode, saveNickname } from '../storage.ts';
 import { clearPanel, h, isTyping, listen, panel, showPanel } from '../ui.ts';
 
+const MODE_HINTS: Readonly<Record<GameMode, string>> = {
+  classic: '사방에서 몰려오는 심해 생물을 피해 오래 버티세요.',
+  item: '아이템은 닿으면 바로 발동합니다. 랭킹은 따로 겨룹니다.',
+};
 export class TitleScene extends Phaser.Scene {
+  private editingNickname = false;
+
   constructor() {
     super('title');
   }
@@ -22,19 +30,53 @@ export class TitleScene extends Phaser.Scene {
     this.render(false);
 
     listen(this, 'keydown', (event) => {
-      if (isTyping() || event.target instanceof HTMLButtonElement || event.repeat) return;
+      if (isTyping() || event.repeat) return;
+      // 좌우 방향키로 모드를 바꾼다. 버튼에 포커스가 있어도 받는다.
+      if (event.code === 'ArrowLeft' || event.code === 'ArrowRight') {
+        const index = GAME_MODES.indexOf(loadMode()) + (event.code === 'ArrowRight' ? 1 : -1);
+        this.selectMode(GAME_MODES[(index + GAME_MODES.length) % GAME_MODES.length]!);
+        return;
+      }
+      if (event.target instanceof HTMLButtonElement) return;
       if (event.code === 'Enter' || event.code === 'Space') this.scene.start('play');
     });
   }
 
+  private selectMode(mode: GameMode): void {
+    if (mode === loadMode()) return;
+    saveMode(mode);
+    this.render(this.editingNickname);
+  }
+
   private render(editingNickname: boolean): void {
+    this.editingNickname = editingNickname;
     const nickname = loadNickname();
+    const mode = loadMode();
     showPanel(
       panel(
         '',
         h('h1', {}, 'MIDNIGHT ZONE'),
-        h('p', { class: 'accent' }, '심연'),
-        h('p', { class: 'dim' }, '사방에서 몰려오는 심해 생물을 피해 오래 버티세요.'),
+        h('p', { class: 'accent wide-only' }, '심연'),
+        h(
+          'div',
+          { class: 'modes', role: 'group', 'aria-label': '게임 모드' },
+          ...GAME_MODES.map((m) =>
+            h(
+              'button',
+              { type: 'button', 'aria-pressed': String(m === mode), onClick: () => this.selectMode(m) },
+              MODE_NAMES[m],
+            ),
+          ),
+        ),
+        h('p', { class: 'dim wide-only' }, MODE_HINTS[mode]),
+        mode === 'item' &&
+          h(
+            'ul',
+            { class: 'item-guide' },
+            ...ITEM_INFO.map(({ name, effect }, kind) =>
+              h('li', {}, h('i', { class: 'item-icon', style: `--item: ${kind}` }), h('b', {}, name), effect),
+            ),
+          ),
         h(
           'div',
           { class: 'row' },

@@ -5,6 +5,23 @@
  */
 export const RULESET_VERSION = 1;
 
+/** 게임 모드. 클래식은 처음부터 있던 규칙, 아이템전은 아이템이 나오는 별도 규칙이다 (docs/design-item-mode.md). */
+export type GameMode = 'classic' | 'item';
+export const GAME_MODES: readonly GameMode[] = ['classic', 'item'];
+
+/**
+ * 모드별 규칙 버전. 한 모드의 수치나 로직을 바꾸면 그 모드의 버전만 올린다.
+ * 그래야 아이템전 밸런스를 고쳐도 클래식 랭킹이 초기화되지 않는다.
+ */
+export const RULESET_VERSIONS: Readonly<Record<GameMode, number>> = {
+  classic: RULESET_VERSION,
+  item: 1,
+};
+
+export function isGameMode(value: unknown): value is GameMode {
+  return value === 'classic' || value === 'item';
+}
+
 export const TICK_RATE = 60;
 
 export const CONFIG = {
@@ -56,3 +73,84 @@ export const CONFIG = {
     resumeCountdownMs: 3000,
   },
 } as const;
+
+/** 아이템 종류. 값은 스프라이트 시트(items.png)의 열 번호이기도 하다. */
+export const ITEM_SHIELD = 0;
+export const ITEM_SHRINK = 1;
+export const ITEM_SONAR = 2;
+export const ITEM_TSUNAMI = 3;
+export const ITEM_SLOW = 4;
+export const ITEM_INK = 5;
+export const ITEM_DECOY = 6;
+export const ITEM_BOOST = 7;
+export const ITEM_KIND_COUNT = 8;
+export type ItemKind = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
+/**
+ * 아이템전의 수치 (docs/design-item-mode.md 4~5절).
+ * 플레이어와 총알의 크기, 화면 크기, 생성 위치 같은 기본 수치는 CONFIG를 함께 쓴다.
+ * 여기 값이나 아이템전 로직을 바꾸면 RULESET_VERSIONS.item을 올리고 골든 리플레이를 다시 만든다.
+ */
+export const ITEM_CONFIG = {
+  /** 이 틱까지가 수월 구간, 그 뒤가 압박 구간이다 (40초). */
+  easyTicks: 40 * TICK_RATE,
+
+  spawn: {
+    /** 수월 구간: initialCount + floor(tick / easyTicksPerExtra). */
+    initialCount: 16,
+    easyTicksPerExtra: 150,
+    /** 압박 구간: 수월 구간의 마지막 값 + floor((tick - easyTicks) / hardTicksPerExtra). */
+    hardTicksPerExtra: 15,
+    maxCount: 200,
+  },
+
+  bullet: {
+    /** 틱당 이동 거리 (px). 수월 구간은 baseSpeed에서 easyEndSpeed까지, 그 뒤는 maxSpeed까지 선형으로 오른다. */
+    baseSpeed: 1.3,
+    easyEndSpeed: 1.6,
+    maxSpeed: 3.0,
+    /** maxSpeed에 닿는 틱 (75초). */
+    maxSpeedTick: 75 * TICK_RATE,
+    /** 빠른탄 확률 (%). 처음에는 없고, fastFromTick부터 fastPercent, 압박 구간에서는 fastTicksPerExtra마다 1씩 올라 fastMaxPercent까지. */
+    fastFromTick: 20 * TICK_RATE,
+    fastPercent: 12,
+    fastTicksPerExtra: 3 * TICK_RATE,
+    fastMaxPercent: 25,
+  },
+
+  pickup: {
+    /** 플레이어 피격 반지름과 더해 획득 판정에 쓴다. */
+    radius: 9,
+    /** 화면 변에서 이만큼 안쪽에만 나온다. */
+    margin: 24,
+    /** 플레이어에게서 이만큼은 떨어진 곳에 나온다 (정해진 횟수만큼 다시 뽑는다). */
+    minDistance: 120,
+    positionTries: 8,
+    /** 먹지 않으면 사라지는 시간. 등장 간격보다 길면 안 된다. */
+    lifeTicks: 5 * TICK_RATE,
+    /** 등장 간격: 수월 구간은 easyInterval, 그 뒤는 intervalGrowTicks마다 1틱씩 늘어 maxInterval까지. */
+    easyInterval: 5 * TICK_RATE,
+    intervalGrowTicks: 10,
+    maxInterval: 9 * TICK_RATE,
+    /** 첫 아이템이 나오는 틱. */
+    firstTick: 3 * TICK_RATE,
+    /** 종류별 등장 비중. 순서는 ItemKind와 같다. */
+    weights: [25, 10, 20, 4, 15, 8, 8, 10],
+    /** 수월 구간에서 실드 비중에 곱하는 값. */
+    easyShieldMultiplier: 2,
+  },
+
+  shield: {
+    initial: 1,
+    max: 3,
+    /** 실드가 피격을 막을 때 이 반경 안의 총알을 지운다. */
+    clearRadius: 24,
+  },
+
+  sonar: { clearRadius: 90 },
+  shrink: { ticks: 6 * TICK_RATE, hitRadiusFactor: 0.5 },
+  slow: { ticks: 4 * TICK_RATE, speedFactor: 0.5 },
+  ink: { ticks: 5 * TICK_RATE, aimErrorFactor: 4 },
+  decoy: { ticks: 5 * TICK_RATE },
+  boost: { ticks: 5 * TICK_RATE, speedFactor: 1.4 },
+};

@@ -34,6 +34,14 @@ PAL = {
     "r": (255, 90, 77, 255),
     "t": (255, 194, 176, 255),
     "c": (255, 240, 232, 255),
+    # 아이템과 충전 보호막
+    "a": (101, 221, 239, 255),   # 방울의 청록빛
+    "b": (77, 155, 238, 255),    # 소나의 파란 음파
+    "i": (180, 202, 255, 255),   # 얼음 결정
+    "v": (165, 115, 226, 255),   # 먹물 보라
+    "k": (99, 66, 157, 255),     # 먹물 그늘
+    "f": (255, 163, 212, 255),   # 미끼의 분홍빛
+    "j": (246, 157, 70, 255),    # 부스터 분사광, 파도 그늘
     # UI
     "u": (223, 246, 255, 255),
 }
@@ -82,6 +90,145 @@ URCHIN = [
     ".t...rr...t.",
     ".....tt.....",
 ]
+
+# 모든 아이템에 같은 모서리와 유리 반사를 쓴다. 심벌은 가운데 10×10.
+ITEM_CASE = [
+    "....mmmmmmdd....",
+    "..mhhooooooodd..",
+    ".mhoooooooooood.",
+    ".mooooooooooood.",
+    "mooooooooooooood",
+    "mooooooooooooood",
+    "mooooooooooooood",
+    "mooooooooooooood",
+    "dooooooooooooood",
+    "dooooooooooooood",
+    "dooooooooooooood",
+    "dooooooooooooood",
+    ".dooooooooooood.",
+    ".dooooooooooood.",
+    "..ddoooooooodd..",
+    "....dddddddd....",
+]
+
+ITEM_SYMBOLS = [
+    [  # 실드: 위로 볼록한 방패와 방울의 반사광
+        "....aa....",
+        ".aaaaaadd.",
+        ".auuaaaad.",
+        ".auaaaadd.",
+        ".aaaaaadd.",
+        ".aaaaaadd.",
+        "..aaaadd..",
+        "...aadd...",
+        "....ad....",
+        "..........",
+    ],
+    [  # 소형화: 네 모서리의 화살표가 중앙의 작은 점을 가리킨다.
+        "m.h....h.m",
+        ".mh....hm.",
+        "hhh....hhh",
+        "..........",
+        "....hh....",
+        "....hh....",
+        "..........",
+        "hhh....hhh",
+        ".mh....hm.",
+        "m.h....h.m",
+    ],
+    [  # 소나: 송신점에서 퍼지는 두 겹의 음파
+        "......bb..",
+        ".......bb.",
+        "...bb...bb",
+        "....bb...b",
+        "uu...b...b",
+        "ub...b...b",
+        "....bb...b",
+        "...bb...bb",
+        ".......bb.",
+        "......bb..",
+    ],
+    [  # 해일: 금빛 볏이 말리면서 부서지는 파도
+        ".....yyyy.",
+        "....yWWWyy",
+        "...yWW..yy",
+        "...yy....W",
+        "..yyy.....",
+        "..yyyj....",
+        ".yyyyjj...",
+        ".yyyyyjj.y",
+        "yyyyyyyyyy",
+        "jjjjjjjjjj",
+    ],
+    [  # 한류: 가지가 갈라진 얼음 결정
+        "....ii....",
+        "...iuui...",
+        ".i..ii..i.",
+        "iii.ii.iii",
+        "..iiuuii..",
+        "..iiuuii..",
+        "iii.ii.iii",
+        ".i..ii..i.",
+        "...iuui...",
+        "....ii....",
+    ],
+    [  # 먹물: 흘러내리는 방울과 튄 자국
+        ".....v....",
+        "....vv....",
+        "....vvv..v",
+        "...vvvk...",
+        "..vivvvk..",
+        ".vivvvvkk.",
+        ".vvvvvvkk.",
+        ".vvvvvkkk.",
+        "..vvvkkk..",
+        "v..kkkk...",
+    ],
+    [  # 미끼: 낚싯줄 끝에 매단 물고기 모양 루어
+        ".....mm...",
+        ".....m....",
+        "....ff....",
+        "f..fffuf..",
+        "ff.ffffof.",
+        ".fffffffhf",
+        "ff.fffff..",
+        "f...ff....",
+        ".....m..m.",
+        "......mm..",
+    ],
+    [  # 부스터: 오른쪽으로 밀어내는 두 줄의 분사광
+        ".jj...jj..",
+        ".yyj..yyj.",
+        "..yyj..yyj",
+        "...yyj..yj",
+        "....yj...j",
+        "....yj...j",
+        "...yyj..yj",
+        "..yyj..yyj",
+        ".yyj..yyj.",
+        ".jj...jj..",
+    ],
+]
+
+DECOY = [
+    "................",
+    ".......mm.......",
+    ".......ff.......",
+    "....fff..fff....",
+    "...f........f...",
+    "...f........f...",
+    "...f...ff...f...",
+    ".mf...fhhf...fm.",
+    ".mf...fhhf...fm.",
+    "...f...ff...f...",
+    "...f........f...",
+    "...f........f...",
+    "....fff..fff....",
+    ".......ff.......",
+    ".......mm.......",
+    "................",
+]
+
 
 ICON_PAUSE = [
     "............",
@@ -224,6 +371,70 @@ def bubble_strip():
     return frames
 
 
+def item_sheet():
+    sheet = Image.new("RGBA", (128, 32))
+    for frame in range(2):
+        case = list(ITEM_CASE)
+        if frame:
+            case[1] = "..mmmhhooooodd.."
+        for column, symbol in enumerate(ITEM_SYMBOLS):
+            tile = grid(case)
+            if column == 3:
+                # 희귀한 해일 캡슐에는 같은 테두리에 금박을 입힌다.
+                tile = grid(case, {"m": "y", "h": "W", "d": "j"})
+            tile.alpha_composite(grid(symbol), (3, 3))
+            sheet.paste(tile, (16 * column, 16 * frame))
+    return sheet
+
+
+def pickup_frames():
+    """획득한 캡슐의 양쪽 테가 열리고 금빛 반짝임이 떠오른다."""
+    rim = grid(["..mhh", ".m...", "m....", "d....", "d....", ".d...", "..ddd"])
+    other_rim = rim.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    pearl = grid(["..y..", "..W..", "yWWWy", "..W..", "..y.."])
+    glint = grid([".y.", "yWy", ".y."])
+    mote = grid(["y"])
+    fading = grid(["m"])
+    # 프레임마다 (중심 좌표, 모양). 세 반짝임의 높이와 정점을 엇갈리게 한다.
+    sparks = [
+        [(15, 9, mote)],
+        [(15, 7, glint), (6, 13, mote), (24, 14, mote)],
+        [(16, 5, pearl), (5, 11, glint), (25, 12, glint)],
+        [(17, 3, glint), (5, 9, pearl), (26, 10, glint)],
+        [(18, 2, mote), (6, 7, glint), (27, 8, mote)],
+        [(7, 5, mote), (28, 6, fading)],
+    ]
+    frames = []
+    for frame, points in enumerate(sparks):
+        tile = Image.new("RGBA", (32, 32))
+        if frame < 2:
+            tile.alpha_composite(rim, (8 - 3 * frame, 12))
+            tile.alpha_composite(other_rim, (19 + 3 * frame, 12))
+        for x, y, shape in points:
+            tile.alpha_composite(shape, (x - shape.width // 2, y - shape.height // 2))
+        frames.append(tile)
+    return frames
+
+
+def shield_sheet():
+    sheet = Image.new("RGBA", (64, 96))
+    for charges in (1, 2, 3):
+        for frame in range(2):
+            tile = Image.new("RGBA", (32, 32))
+            ring(tile, 15.5, 15.5, 13.5, PAL["a" if charges == 1 else "d"])
+            if charges >= 2:
+                ring(tile, 15.5, 15.5, 15.5, PAL["a"])
+            if charges == 3:
+                # 세 개의 금빛 진주가 완충을 알린다.
+                pearl = grid(["..y..", ".yWy.", "yWWyj", ".yyj.", "..j.."])
+                for x, y in ((13, 0), (1, 21), (26, 21)):
+                    tile.alpha_composite(pearl, (x, y))
+            gleam = grid(["..auu", ".ua..", "aa..."])
+            tile.alpha_composite(gleam, (6 + frame, 4 - frame))
+            sheet.paste(tile, (32 * frame, 32 * (charges - 1)))
+    return sheet
+
+
 def background():
     """640x480 심해 배경. 위에서 아래로 어두워지는 띠 + 바다 눈(marine snow)."""
     w, h = 640, 480
@@ -279,6 +490,10 @@ def main():
     save(strip([grid(URCHIN), grid(URCHIN, {"t": "r", "c": "t"})]), "urchin.png")
     save(strip(burst_frames()), "burst.png")
     save(strip(bubble_strip()), "bubble.png")
+    save(item_sheet(), "items.png")
+    save(strip(pickup_frames()), "item_pickup.png")
+    save(shield_sheet(), "shield_aura.png")
+    save(strip([grid(DECOY), grid(DECOY, {"h": "w", "m": "f", "f": "v"})]), "decoy.png")
     save(background(), "bg.png")
     base, knob = joystick()
     save(base, "joy_base.png")

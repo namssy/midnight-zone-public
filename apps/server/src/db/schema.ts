@@ -7,6 +7,9 @@ export const sessions = sqliteTable(
     /** 추측할 수 없는 무작위 값. 그 판을 플레이한 클라이언트라는 증명으로 쓴다. */
     id: text('id').primaryKey(),
     seed: integer('seed').notNull(),
+    /** 게임 모드 (classic, item). 세션을 발급할 때 정해지고 바뀌지 않는다. */
+    mode: text('mode').notNull().default('classic'),
+    /** 그 모드의 규칙 버전. */
     rulesetVersion: integer('ruleset_version').notNull(),
     createdAt: integer('created_at').notNull(),
     usedAt: integer('used_at'),
@@ -24,6 +27,8 @@ export const runs = sqliteTable(
       .references(() => sessions.id),
     nickname: text('nickname'),
     ticks: integer('ticks').notNull(),
+    /** 세션의 모드를 그대로 옮겨 적는다. 랭킹은 모드별로 나뉜다. */
+    mode: text('mode').notNull().default('classic'),
     rulesetVersion: integer('ruleset_version').notNull(),
     /** RLE 입력의 JSON 문자열. */
     inputs: text('inputs').notNull(),
@@ -31,7 +36,7 @@ export const runs = sqliteTable(
     createdAt: integer('created_at').notNull(),
   },
   (t) => [
-    index('runs_ranking_idx').on(t.rulesetVersion, t.ticks, t.createdAt),
+    index('runs_ranking_idx').on(t.mode, t.rulesetVersion, t.ticks, t.createdAt),
     index('runs_nickname_idx').on(t.nickname),
   ],
 );
@@ -47,7 +52,7 @@ export const statsDaily = sqliteTable(
     day: text('day').notNull(),
     /** visit, session, run, run_rejected, nickname */
     event: text('event').notNull(),
-    /** all, device, source, host */
+    /** all, device, source, host, mode */
     dimension: text('dimension').notNull(),
     value: text('value').notNull(),
     count: integer('count').notNull().default(0),

@@ -1,3 +1,4 @@
+import type { GameMode } from '@game/core';
 import type {
   ApiErrorCode,
   RankingsResponse,
@@ -43,11 +44,11 @@ async function request<T>(method: string, url: string, body?: unknown, timeoutMs
 }
 
 export const api = {
-  createSession: (timeoutMs: number) =>
-    request<SessionResponse>('POST', '/api/sessions', undefined, timeoutMs),
+  createSession: (mode: GameMode, timeoutMs: number) =>
+    request<SessionResponse>('POST', '/api/sessions', { mode }, timeoutMs),
   submitRun: (body: SubmitRunRequest) => request<RunResponse>('POST', '/api/runs', body),
   setNickname: (runId: number, sessionId: string, nickname: string) =>
     request<RunResponse>('PUT', `/api/runs/${runId}/nickname`, { sessionId, nickname }),
-  rankings: () => request<RankingsResponse>('GET', '/api/rankings'),
+  rankings: (mode: GameMode) => request<RankingsResponse>('GET', `/api/rankings?mode=${mode}`),
   replay: (runId: number) => request<ReplayResponse>('GET', `/api/runs/${runId}/replay`),
 };

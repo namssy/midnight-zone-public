@@ -2,6 +2,7 @@
  * 화면 위에 얹는 DOM UI 도우미. 글자·버튼·입력란은 캔버스가 아니라 DOM으로 그린다
  * (선명한 한글, 닉네임 입력, 스크롤 목록).
  */
+import type { ItemKind, ItemState } from '@game/core';
 import type Phaser from 'phaser';
 
 type Child = Node | string | null | undefined | false;
@@ -84,7 +85,61 @@ const HUD_BUTTONS = {
 } as const;
 export type HudButton = keyof typeof HUD_BUTTONS;
 
+/** HUD의 효과 표시 하나: 아이콘과 그 아래의 남은 시간 막대. */
+interface EffectChip {
+  root: HTMLElement;
+  bar: HTMLElement;
+}
+/** HUD에 보여 줄 시간제 효과 하나의 현재 값. */
+export interface HudEffect {
+  kind: ItemKind;
+  /** 남은 비율 (0~1). 0이면 꺼져 있다. */
+  ratio: number;
+  /** 곧 끝난다. 깜빡인다. */
+  ending: boolean;
+}
+const SHIELD_PIPS = 3;
+let shieldChip: { root: HTMLElement; pips: HTMLElement[] } | null = null;
+const effectChips = new Map<ItemKind, EffectChip>();
+
+const itemIcon = (kind: ItemKind): HTMLElement => h('i', { class: 'item-icon', style: `--item: ${kind}` });
+
 export const hud = {
+  /**
+   * 아이템전의 실드 개수와 발동 중인 효과를 보여 준다. items가 null이면 숨긴다 (클래식).
+   * 매 프레임 불러도 되게, 요소는 처음 한 번만 만들고 값만 바꾼다.
+   */
+  setItems(items: ItemState | null, effects: readonly HudEffect[] = []): void {
+    const root = document.getElementById('hud-effects')!;
+    root.hidden = items === null;
+    if (items === null) return;
+    if (shieldChip === null || !root.contains(shieldChip.root)) {
+      const pips = Array.from({ length: SHIELD_PIPS }, () => h('b', {}));
+      shieldChip = {
+        root: h('span', { class: 'fx shield' }, itemIcon(0), h('span', { class: 'pips' }, ...pips)),
+        pips,
+      };
+      effectChips.clear();
+      root.replaceChildren(shieldChip.root);
+    }
+    shieldChip.root.classList.toggle('empty', items.shields <= 0);
+    for (const [i, pip] of shieldChip.pips.entries()) pip.classList.toggle('on', i < items.shields);
+    for (const effect of effects) {
+      let chip = effectChips.get(effect.kind);
+      if (chip === undefined) {
+        const bar = h('b', {});
+        chip = {
+          root: h('span', { class: 'fx' }, itemIcon(effect.kind), h('span', { class: 'bar' }, bar)),
+          bar,
+        };
+        effectChips.set(effect.kind, chip);
+        root.append(chip.root);
+      }
+      chip.root.hidden = effect.ratio <= 0;
+      chip.root.classList.toggle('ending', effect.ending);
+      chip.bar.style.transform = `scaleX(${effect.ratio})`;
+    }
+  },
   /** @param button HUD 오른쪽 버튼의 종류. 누르면 onButton으로 등록한 동작을 한다. */
   show(label: string, button: HudButton): void {
     document.getElementById('hud')!.hidden = false;

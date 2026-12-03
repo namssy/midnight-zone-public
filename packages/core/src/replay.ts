@@ -1,8 +1,11 @@
-import { RULESET_VERSION } from './config.ts';
+import { type GameMode, RULESET_VERSIONS } from './config.ts';
 import type { InputRle } from './input.ts';
 import { createGame, hashState, step } from './sim.ts';
 
 export interface Replay {
+  /** 없으면 클래식이다. */
+  mode?: GameMode;
+  /** 그 모드의 규칙 버전. */
   rulesetVersion: number;
   seed: number;
   inputs: InputRle;
@@ -18,10 +21,11 @@ export type ReplayResult =
  * 입력 형식은 이미 검사되었다고 가정한다 (validateRle).
  */
 export function simulateReplay(replay: Replay): ReplayResult {
-  if (replay.rulesetVersion !== RULESET_VERSION) {
+  const mode = replay.mode ?? 'classic';
+  if (replay.rulesetVersion !== RULESET_VERSIONS[mode]) {
     return { ok: false, reason: 'version-mismatch', ticks: 0 };
   }
-  const state = createGame(replay.seed);
+  const state = createGame(replay.seed, mode);
   for (const [input, count] of replay.inputs) {
     for (let i = 0; i < count; i++) {
       if (state.dead) return { ok: false, reason: 'input-after-hit', ticks: state.tick };

@@ -500,3 +500,127 @@ noscript {
   padding: 24px;
   text-align: center;
 }
+
+/* 아이템전 (docs/design-item-mode.md 8절). */
+
+/* 아이템 아이콘: items.png(8열 × 2행)의 첫 행에서 --item번째 칸을 쓴다. */
+.item-icon {
+  display: inline-block;
+  width: 1.5em;
+  height: 1.5em;
+  background: url("../../../assets/sprites/items.png") calc(var(--item) * 100% / 7) 0 / 800% 200% no-repeat;
+  image-rendering: pixelated;
+  vertical-align: middle;
+}
+
+/* HUD: 실드 개수와 발동 중인 효과. 아이콘 아래의 막대가 남은 시간이다. */
+#hud-effects {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+#hud-effects[hidden],
+#hud-effects .fx[hidden] {
+  display: none;
+}
+#hud-effects .fx {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--px);
+}
+#hud-effects .bar,
+#hud-effects .pips {
+  display: flex;
+  gap: var(--px);
+  width: 1.5em;
+  height: calc(var(--px) * 1.5);
+}
+#hud-effects .bar {
+  background: rgba(47, 90, 116, 0.6);
+}
+#hud-effects .bar b {
+  flex: 1;
+  background: var(--text);
+  transform-origin: left;
+}
+#hud-effects .pips b {
+  flex: 1;
+  background: rgba(47, 90, 116, 0.6);
+}
+#hud-effects .pips b.on {
+  background: #5fe3f0;
+}
+#hud-effects .shield.empty .item-icon {
+  opacity: 0.3;
+}
+#hud-effects .ending {
+  animation: effect-ending 0.2s steps(1) infinite;
+}
+@keyframes effect-ending {
+  50% {
+    opacity: 0.3;
+  }
+}
+@media (orientation: portrait) {
+  /* 세로 화면의 HUD 줄에는 자리가 없다. 게임 영역의 왼쪽 위 구석에 얹는다. */
+  body.touch #hud-effects {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 8px;
+    font-size: 12px;
+    --px: 2px;
+    opacity: 0.85;
+  }
+}
+
+/* 모드 고르기: 타이틀의 모드 선택과 랭킹의 탭. 고른 쪽이 밝다. */
+.modes {
+  display: flex;
+  gap: 0;
+}
+.panel .modes button {
+  box-shadow: none;
+}
+.panel .modes button + button {
+  margin-left: calc(var(--px) * -1);
+}
+.panel .modes button[aria-pressed="true"],
+.panel .modes button[aria-selected="true"] {
+  position: relative;
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 700;
+}
+.panel .modes button[aria-selected="false"] {
+  color: var(--dim);
+}
+
+/* 아이템 설명 목록과 부제·모드 설명 (타이틀). 작은 화면에는 자리가 없어 숨긴다. 플레이 중에 먹으면 HUD에 이름과 효과가 뜬다. */
+@container (max-width: 839px) {
+  .item-guide,
+  .wide-only {
+    display: none !important;
+  }
+}
+.item-guide {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 0 1.2em;
+  margin: calc(var(--fs) * -0.5) 0;
+  line-height: 1.3;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+  color: var(--dim);
+}
+.item-guide li {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  white-space: nowrap;
+}
+.item-guide b {
+  color: var(--text);
+  font-weight: 400;
+}

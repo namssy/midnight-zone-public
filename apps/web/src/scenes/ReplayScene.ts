@@ -1,12 +1,21 @@
-import { createGame, type GameState, type InputRle, RULESET_VERSION, step } from '@game/core';
+import {
+  createGame,
+  type GameState,
+  type InputRle,
+  ITEM_CONFIG,
+  isGameMode,
+  RULESET_VERSIONS,
+  step,
+} from '@game/core';
 import type { ReplayResponse } from '@game/server/api';
 import Phaser from 'phaser';
 import { api } from '../api.ts';
 import { TICK_MS, TickClock } from '../logic/clock.ts';
 import { formatSeconds } from '../logic/nickname.ts';
 import { music } from '../music.ts';
-import { GameView } from '../render/GameView.ts';
-import { sfx } from '../sfx.ts';
+import { GameView, hudEffectsOf } from '../render/GameView.ts';
+import { playItemEventSound, sfx } from '../sfx.ts';
+import { MODE_NAMES } from '../storage.ts';
 import { clearPanel, h, hud, listen, panel, showPanel } from '../ui.ts';
 
 const END_DELAY_MS = 1100;
@@ -42,6 +51,7 @@ export class ReplayScene extends Phaser.Scene {
 
     hud.show('리플레이', 'close');
     hud.set(formatSeconds(0), 0);
+    hud.setItems(null);
     hud.onButton(this, () => this.scene.start('ranking'));
     listen(this, 'keydown', (event) => {
       if (event.code === 'Escape') this.scene.start('ranking');
@@ -64,16 +74,17 @@ export class ReplayScene extends Phaser.Scene {
   }
 
   private loaded(replay: ReplayResponse): void {
-    if (replay.rulesetVersion !== RULESET_VERSION) {
+    if (!isGameMode(replay.mode) || replay.rulesetVersion !== RULESET_VERSIONS[replay.mode]) {
       this.message('이전 버전의 기록이라 재생할 수 없습니다.');
       return;
     }
-    hud.setLabel(`리플레이 · ${replay.nickname ?? '이름 없음'}`);
+    const mode = replay.mode === 'classic' ? '' : ` · ${MODE_NAMES[replay.mode]}`;
+    hud.setLabel(`리플레이${mode} · ${replay.nickname ?? '이름 없음'}`);
     this.start(replay);
   }
 
   private start(replay: ReplayResponse): void {
-    this.state = createGame(replay.seed);
+    this.state = createGame(replay.seed, replay.mode);
     this.inputs = replay.inputs;
     this.runIndex = 0;
     this.runOffset = 0;
@@ -107,7 +118,11 @@ export class ReplayScene extends Phaser.Scene {
       const ticks = this.clock.advance(delta);
       for (let i = 0; i < ticks && this.playing; i++) this.stepOnce();
       hud.set(formatSeconds(this.state.tick), this.state.bullets.length);
-      if (this.playing) music.playForTick(this.state.tick);
+      hud.setItems(this.state.items, hudEffectsOf(this.state.items));
+      if (this.playing) {
+        if (this.state.mode === 'item') music.playForTick(this.state.tick, ITEM_CONFIG.easyTicks);
+        else music.playForTick(this.state.tick);
+      }
     } else if (this.state.dead) {
       this.drift += (delta / TICK_MS) * DYING_SPEED;
     }
@@ -132,6 +147,9 @@ export class ReplayScene extends Phaser.Scene {
         music.stop();
         this.view.explode(event.x, event.y);
         this.finish();
+      } else if (event.type !== 'spawn') {
+        playItemEventSound(event);
+        this.view.itemEvent(event, this.state);
       }
     }
   }
