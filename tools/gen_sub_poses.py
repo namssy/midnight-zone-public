@@ -12,11 +12,13 @@
   행: 기울기 5단계 × 프로펠러 2프레임 = 10행. 행 번호 = 기울기 순번 × 2 + 프로펠러 프레임
 
 프레임은 25×25이고 가운데 픽셀 (12, 12)를 축으로 돌리므로 흰 조종석 점(피격 중심)은 제자리에 남는다.
-기울기 0°의 측면이 아닌 그림은 도트를 그대로 돌린 것이라, 손으로 다듬으려면 이 스크립트 대신 결과물을 직접 고친다.
+대각선 중간 자세는 회전한 뒤 조종석 창틀을 픽셀 격자에 맞춰 다시 그린다.
 """
 import os
 
 from PIL import Image
+
+from gen_sprites import PAL
 
 SPRITES = os.path.join(os.path.dirname(__file__), "..", "assets", "sprites")
 FRAME = 25
@@ -29,6 +31,44 @@ DIRECTION_RIGHT, DIRECTION_LEFT = 0, 4
 
 def frame(sheet, column, row):
     return sheet.crop((column * FRAME, row * FRAME, (column + 1) * FRAME, (row + 1) * FRAME))
+
+
+def refine_window(pose, source, column, tilt):
+    gold = source.getpixel((12, 10))
+    highlight = source.getpixel((12, 11))
+    shadow = source.getpixel((12, 13))
+    offset = 2 - column
+    center_x = FRAME // 2 + offset
+    slope = 1 if tilt > 0 else -1
+    center_y = FRAME // 2 + slope * offset
+    for row in range(FRAME):
+        for col in range(FRAME):
+            if pose.getpixel((col, row)) == gold:
+                below = row - center_y > slope * (col - center_x)
+                pose.putpixel((col, row), shadow if below else highlight)
+    rim = (" ### ", "#   #", "#   #", "#   #", " ### ")
+    for row, pattern in enumerate(rim):
+        for col, pixel in enumerate(pattern):
+            if pixel == "#":
+                pose.putpixel((center_x + col - 2, center_y + row - 2), gold)
+
+
+HULL_STROKES_45 = {
+    1: [(7, 7, ".ooo"), (8, 8, "odm"), (17, 8, "."),
+        (11, 16, "d"), (10, 17, "ood")],
+    2: [(9, 6, ".ooooo."), (13, 8, "h"), (8, 15, "odd"),
+        (10, 17, ".ooooo")],
+    3: [(12, 5, "o"), (12, 7, "h"), (7, 14, "o"),
+        (14, 16, "ddo"), (17, 17, ".")],
+}
+
+
+def refine_hull(pose, column, tilt):
+    for start_x, row, stroke in HULL_STROKES_45[column]:
+        for offset, color in enumerate(stroke):
+            col = start_x + offset
+            point = (col, row) if tilt == 45 else (row, FRAME - 1 - col)
+            pose.putpixel(point, PAL[color])
 
 
 def main():
@@ -47,7 +87,11 @@ def main():
                 else:
                     source = frame(turn, column, propeller)
                 # Pillow의 rotate는 반시계 방향이 양수다.
-                out.paste(source.rotate(-tilt, resample=Image.NEAREST), (column * FRAME, row * FRAME))
+                pose = source.rotate(-tilt, resample=Image.NEAREST)
+                if abs(tilt) == 45 and LEFT < column < RIGHT:
+                    refine_window(pose, source, column, tilt)
+                    refine_hull(pose, column, tilt)
+                out.paste(pose, (column * FRAME, row * FRAME))
     out.save(os.path.join(SPRITES, "sub_poses.png"), optimize=True)
 
 
