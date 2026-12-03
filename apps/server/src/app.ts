@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { constants as zlib } from 'node:zlib';
 import compress from '@fastify/compress';
 import rateLimit from '@fastify/rate-limit';
@@ -67,6 +67,55 @@ const ABSOLUTE_META = /(<meta (?:property|name)="(?:og:url|og:image|twitter:imag
 /** Host 헤더는 클라이언트가 보낸 값이라, HTML에 넣기 전에 호스트 이름 모양인지 확인한다. */
 const SAFE_HOST = /^[a-z0-9.-]+(?::\d+)?$/i;
 
+/**
+ * 모든 응답에 붙이는 보안 헤더. HSTS는 HTTPS를 끝내는 리버스 프록시가 붙인다.
+ * CSP: 같은 출처의 파일만 허용한다. Phaser가 받은 이미지를 blob 주소로 그리고,
+ * 조이스틱과 Phaser가 요소에 style을 직접 쓰므로 그 둘만 풀어 둔다.
+ */
+const SECURITY_HEADERS: Record<string, string> = {
+  'content-security-policy': [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "media-src 'self' data: blob:",
+    "connect-src 'self' data: blob:",
+    "worker-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; '),
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'cross-origin-opener-policy': 'same-origin',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+};
+
+/** 없는 주소로 들어온 사람에게 보여 줄 페이지. API가 아닌 경로에만 쓴다. */
+const NOT_FOUND_HTML = `<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>페이지를 찾을 수 없습니다 · Midnight Zone</title>
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#05060d;color:#e8ecff;font-family:system-ui,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;text-align:center}
+p{color:#8d95b8}a{color:#6fe3ff}
+</style>
+</head>
+<body>
+<main>
+<h1>404</h1>
+<p>이 깊이에는 아무것도 없습니다.</p>
+<a href="/">Midnight Zone으로 돌아가기</a>
+</main>
+</body>
+</html>
+`;
+
 const runIdParamsSchema = z.object({ id: z.coerce.number().int().positive() });
 
 export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
@@ -84,6 +133,10 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   await app.register(compress, {
     encodings: ['br', 'gzip'],
     brotliOptions: { params: { [zlib.BROTLI_PARAM_QUALITY]: 5 } },
+  });
+
+  app.addHook('onRequest', async (_request, reply) => {
+    reply.headers(SECURITY_HEADERS);
   });
 
   await app.register(rateLimit, {
@@ -145,11 +198,22 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         });
       }
     }
-    await app.register(fastifyStatic, { root: options.webDist });
+    await app.register(fastifyStatic, {
+      root: options.webDist,
+      setHeaders: (reply, path) => {
+        // Vite가 assets/ 아래에 내는 파일은 이름에 내용 해시가 들어 있어 바뀌지 않는다. 다시 묻지 않게 한다.
+        if (path.includes(`${sep}assets${sep}`)) {
+          reply.header('cache-control', 'public, max-age=31536000, immutable');
+        }
+      },
+    });
   }
-  app.setNotFoundHandler((_request, reply) =>
-    reply.status(404).send({ error: 'not-found' } satisfies ApiError),
-  );
+  app.setNotFoundHandler((request, reply) => {
+    if (request.url.startsWith('/api/') || (request.method !== 'GET' && request.method !== 'HEAD')) {
+      return reply.status(404).send({ error: 'not-found' } satisfies ApiError);
+    }
+    return reply.status(404).type('text/html; charset=utf-8').send(NOT_FOUND_HTML);
+  });
 
   app.decorate('service', service);
   return app;
