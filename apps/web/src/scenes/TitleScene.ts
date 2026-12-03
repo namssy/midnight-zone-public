@@ -22,7 +22,7 @@ export class TitleScene extends Phaser.Scene {
     this.render(false);
 
     listen(this, 'keydown', (event) => {
-      if (isTyping() || event.repeat) return;
+      if (isTyping() || event.target instanceof HTMLButtonElement || event.repeat) return;
       if (event.code === 'Enter' || event.code === 'Space') this.scene.start('play');
     });
   }
