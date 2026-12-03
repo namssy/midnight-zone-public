@@ -10,6 +10,7 @@ import {
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -492,5 +493,50 @@ describe('웹 페이지의 링크 미리보기 메타 태그', () => {
   it('호스트 이름 모양이 아닌 Host는 HTML에 넣지 않는다', async () => {
     web = await buildApp({ db, webDist, rateLimit: false });
     expect(await page({ host: 'evil"><script>' })).toBe(html);
+  });
+});
+
+describe('응답 압축', () => {
+  let webDist: string;
+  let web: FastifyInstance;
+  const script = `console.log(${JSON.stringify('심해 '.repeat(2000))});`;
+
+  beforeEach(async () => {
+    webDist = mkdtempSync(join(tmpdir(), 'web-dist-'));
+    writeFileSync(join(webDist, 'index.html'), '<!doctype html>');
+    writeFileSync(join(webDist, 'app.js'), script);
+    writeFileSync(join(webDist, 'song.m4a'), Buffer.alloc(5000, 1));
+    web = await buildApp({ db, webDist, rateLimit: false });
+  });
+
+  afterEach(async () => {
+    await web.close();
+    rmSync(webDist, { recursive: true });
+  });
+
+  const get = (url: string, encoding?: string) =>
+    web.inject({ method: 'GET', url, headers: encoding === undefined ? {} : { 'accept-encoding': encoding } });
+
+  it('브라우저가 받는다고 한 방식으로 JS를 압축한다 (brotli 우선)', async () => {
+    const br = await get('/app.js', 'gzip, deflate, br');
+    expect(br.headers['content-encoding']).toBe('br');
+    expect(brotliDecompressSync(br.rawPayload).toString()).toBe(script);
+    expect(br.rawPayload.length).toBeLessThan(script.length / 10);
+
+    const gzip = await get('/app.js', 'gzip');
+    expect(gzip.headers['content-encoding']).toBe('gzip');
+    expect(gunzipSync(gzip.rawPayload).toString()).toBe(script);
+  });
+
+  it('압축을 받지 않는 클라이언트에는 그대로 보낸다', async () => {
+    const plain = await get('/app.js');
+    expect(plain.headers['content-encoding']).toBeUndefined();
+    expect(plain.body).toBe(script);
+  });
+
+  it('이미 압축된 형식(음악)은 다시 압축하지 않는다', async () => {
+    const song = await get('/song.m4a', 'gzip, br');
+    expect(song.headers['content-encoding']).toBeUndefined();
+    expect(song.rawPayload.length).toBe(5000);
   });
 });

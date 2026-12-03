@@ -1,5 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { constants as zlib } from 'node:zlib';
+import compress from '@fastify/compress';
 import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import { CONFIG, INPUT_MAX, RULESET_VERSION } from '@game/core';
@@ -76,6 +78,13 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     bodyLimit: 1024 * 1024,
   });
   const service = new GameService(options.db, options.now);
+
+  // 텍스트 응답(HTML, JS, CSS, JSON)을 압축해 보낸다. 음악과 이미지는 이미 압축된 형식이라 건너뛴다.
+  // 요청마다 새로 압축하므로 brotli는 속도 위주의 낮은 단계를 쓴다 (기본값 11은 큰 JS 번들에 너무 느리다).
+  await app.register(compress, {
+    encodings: ['br', 'gzip'],
+    brotliOptions: { params: { [zlib.BROTLI_PARAM_QUALITY]: 5 } },
+  });
 
   await app.register(rateLimit, {
     global: false,
