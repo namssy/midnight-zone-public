@@ -116,7 +116,7 @@ assets/sprites/        도트 스프라이트 (PNG)
 assets/fonts/          한글 도트 글꼴 Galmuri11
 assets/music/          배경음악 (Suno AI 생성)
 tools/gen_sprites.py   스프라이트 생성 스크립트
-tools/gen_og.py        링크 미리보기 이미지(og.png)와 홈 화면 아이콘 생성 스크립트
+tools/gen_og.py        링크 미리보기 이미지(og.png), 홈 화면 아이콘, favicon.ico 생성 스크립트
 ```
 
 ### 스프라이트

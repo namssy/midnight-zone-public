@@ -7,7 +7,7 @@ import {
   step,
   type InputRle,
 } from '@game/core';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
@@ -538,5 +538,60 @@ describe('응답 압축', () => {
     const song = await get('/song.m4a', 'gzip, br');
     expect(song.headers['content-encoding']).toBeUndefined();
     expect(song.rawPayload.length).toBe(5000);
+  });
+});
+
+describe('보안 헤더, 캐시, 없는 주소', () => {
+  let webDist: string;
+  let web: FastifyInstance;
+
+  beforeEach(async () => {
+    webDist = mkdtempSync(join(tmpdir(), 'web-dist-'));
+    mkdirSync(join(webDist, 'assets'));
+    writeFileSync(join(webDist, 'index.html'), '<!doctype html>');
+    writeFileSync(join(webDist, 'assets', 'index-abc123.js'), 'console.log(1)');
+    writeFileSync(join(webDist, 'og.png'), Buffer.alloc(10));
+    web = await buildApp({ db, webDist, rateLimit: false });
+  });
+
+  afterEach(async () => {
+    await web.close();
+    rmSync(webDist, { recursive: true });
+  });
+
+  const get = (url: string) => web.inject({ method: 'GET', url });
+
+  it('페이지, 정적 파일, API 응답 모두에 보안 헤더를 붙인다', async () => {
+    for (const url of ['/', '/assets/index-abc123.js', '/api/rankings', '/nope']) {
+      const { headers } = await get(url);
+      expect(headers['x-content-type-options'], url).toBe('nosniff');
+      expect(headers['x-frame-options'], url).toBe('DENY');
+      expect(headers['referrer-policy'], url).toBe('strict-origin-when-cross-origin');
+      expect(headers['content-security-policy'], url).toContain("default-src 'self'");
+      expect(headers['content-security-policy'], url).toContain("frame-ancestors 'none'");
+    }
+  });
+
+  it('해시가 붙은 assets 파일만 오래 캐시하고, 이름이 고정된 파일은 매번 확인하게 둔다', async () => {
+    expect((await get('/assets/index-abc123.js')).headers['cache-control']).toBe(
+      'public, max-age=31536000, immutable',
+    );
+    expect((await get('/og.png')).headers['cache-control']).toBe('public, max-age=0');
+    expect((await get('/')).headers['cache-control']).toBe('no-cache');
+  });
+
+  it('없는 페이지는 404 HTML로, 없는 API는 404 JSON으로 답한다', async () => {
+    const page = await get('/nope');
+    expect(page.statusCode).toBe(404);
+    expect(page.headers['content-type']).toContain('text/html');
+    expect(page.body).toContain('href="/"');
+
+    const api = await get('/api/nope');
+    expect(api.statusCode).toBe(404);
+    expect(api.json()).toEqual({ error: 'not-found' });
+
+    const post = await web.inject({ method: 'POST', url: '/nope' });
+    expect(post.statusCode).toBe(404);
+    expect(post.json()).toEqual({ error: 'not-found' });
   });
 });

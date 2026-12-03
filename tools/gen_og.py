@@ -1,7 +1,8 @@
 """링크 미리보기 이미지와 홈 화면 아이콘 생성기.
 
 실행: python3 tools/gen_og.py   (Pillow, fonttools, brotli 필요. woff2 글꼴을 풀어 쓴다)
-출력: apps/web/public/og.png (1200x630), apps/web/public/apple-touch-icon.png (180x180)
+출력 (apps/web/public): og.png (1200x630), apple-touch-icon.png (180x180),
+     icon-192.png, icon-512.png (웹 앱 매니페스트용), favicon.ico (32x32)
 
 스프라이트(assets/sprites)를 다시 만들었으면 이 스크립트도 다시 실행한다.
 """
@@ -84,18 +85,23 @@ def og():
     return img.convert("RGB")
 
 
-def touch_icon():
-    # iOS는 투명 배경을 검게 채우므로 배경색을 직접 깐다.
-    img = Image.new("RGBA", (180, 180), ICON_BG)
-    icon = scaled(sprite("app_icon.png"), 5)
-    img.alpha_composite(icon, ((180 - icon.width) // 2, (180 - icon.height) // 2))
+def app_icon(size, factor):
+    """배경색을 깐 정사각형 아이콘. iOS는 투명 배경을 검게 채우고, 안드로이드는 가장자리를 잘라 내므로
+    그림(32px의 factor배)을 가운데에 두고 둘레에 여백을 남긴다."""
+    img = Image.new("RGBA", (size, size), ICON_BG)
+    icon = scaled(sprite("app_icon.png"), factor)
+    img.alpha_composite(icon, ((size - icon.width) // 2, (size - icon.height) // 2))
     return img.convert("RGB")
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
     og().save(os.path.join(OUT, "og.png"), optimize=True)
-    touch_icon().save(os.path.join(OUT, "apple-touch-icon.png"), optimize=True)
+    app_icon(180, 5).save(os.path.join(OUT, "apple-touch-icon.png"), optimize=True)
+    app_icon(192, 5).save(os.path.join(OUT, "icon-192.png"), optimize=True)
+    app_icon(512, 13).save(os.path.join(OUT, "icon-512.png"), optimize=True)
+    # 링크 태그를 읽지 않고 /favicon.ico만 찾는 클라이언트용.
+    sprite("app_icon.png").save(os.path.join(OUT, "favicon.ico"), sizes=[(32, 32)])
 
 
 if __name__ == "__main__":
