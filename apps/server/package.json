@@ -3,7 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": { "./api": "./src/api-types.ts" },
+  "exports": {
+    "./api": "./src/api-types.ts"
+  },
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "start": "node dist/server.js",
@@ -14,6 +16,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@fastify/compress": "^9.3.1",
     "@fastify/rate-limit": "^11.3.0",
     "@fastify/static": "^11.0.0",
     "@game/core": "workspace:*",
