@@ -1,0 +1,63 @@
+name: Deploy
+
+# main의 CI가 성공하면 NAS의 self-hosted 러너가 그 커밋을 빌드해 배포한다.
+# 수동 재배포: Actions 탭에서 이 워크플로를 "Run workflow"로 실행한다.
+#
+# 이 저장소는 공개 저장소다. self-hosted 러너에서 도는 작업은 이 파일뿐이어야 하고,
+# 이 파일은 workflow_run으로만 돌아 항상 main에 있는 내용이 실행된다 (PR이 바꿔도 반영되지 않는다).
+# 포크에서 온 PR의 워크플로는 저장소 설정에서 승인이 있어야 돌게 해 두었다.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+# 배포는 한 번에 하나만. 진행 중인 배포는 끊지 않는다 (컨테이너를 바꾸는 사이에 취소되면 안 된다).
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # NAS에만 있는 설정 파일의 경로 (PROXY_NETWORK, DATA_DIR). 저장소 밖에 두고 경로는 시크릿으로 넘긴다.
+  NAS_ENV_FILE: ${{ secrets.NAS_ENV_FILE }}
+  DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+jobs:
+  deploy:
+    # CI가 이 저장소의 main 푸시에서 성공했을 때만. 포크 PR의 CI 결과로는 돌지 않는다.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: [self-hosted, nas]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+
+      # 빌드가 실패하면 여기서 멈추고, 돌고 있던 컨테이너는 그대로 둔다.
+      - name: Build image
+        run: docker compose -p midnight-zone --env-file "$NAS_ENV_FILE" build
+
+      - name: Start
+        run: docker compose -p midnight-zone --env-file "$NAS_ENV_FILE" up -d
+
+      - name: Wait for healthy
+        run: |
+          for i in $(seq 1 60); do
+            status=$(docker inspect midnight-zone --format '{{.State.Health.Status}}' 2>/dev/null || echo missing)
+            if [ "$status" = healthy ]; then
+              echo "healthy after ${i}s (${DEPLOY_SHA::7})"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "container is $status after 60s"
+          docker logs --tail 50 midnight-zone
+          exit 1
