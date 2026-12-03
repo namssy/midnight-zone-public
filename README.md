@@ -97,7 +97,16 @@ docker compose up -d --build
 - 리버스 프록시에서 도메인을 `midnight-zone:3000`(HTTP)으로 넘기고 HTTPS를 강제한다. 프록시가 한 단계라는 전제로 `TRUST_PROXY=1`이 설정되어 있다. 프록시가 더 있으면 `compose.yml`의 값을 단계 수에 맞춘다.
 - 새 버전은 소스를 갱신한 뒤 같은 명령(`docker compose up -d --build`)으로 올린다. `restart: unless-stopped`라 재부팅 뒤에도 다시 뜬다.
 
-처음 한 번 위와 같이 띄운 뒤에는 개발 기기에서 스크립트로 새 버전을 올릴 수 있다. 커밋된 소스(HEAD)를 서버 폴더에 맞추고 서버에서 빌드해 띄운 다음, 컨테이너가 healthy가 될 때까지 기다린다. 서버의 `.env`와 `data/`는 건드리지 않고, 올라간 커밋은 서버 폴더의 `.deployed`에 남는다.
+### 자동 배포
+
+`main`에 머지되어 CI가 통과하면 [`deploy.yml`](.github/workflows/deploy.yml)이 배포 기기의 self-hosted 러너(라벨 `nas`)에서 그 커밋을 빌드해 띄우고, 컨테이너가 healthy가 될 때까지 기다린다. 빌드가 실패하면 돌고 있던 컨테이너는 그대로 둔다. Actions 탭에서 "Run workflow"로 수동 재배포도 할 수 있다.
+
+- 배포 기기에만 있는 값(`PROXY_NETWORK`, `DATA_DIR`의 절대 경로)은 그 기기의 env 파일에 두고, 파일 경로를 저장소 시크릿 `NAS_ENV_FILE`로 넘긴다.
+- 공개 저장소라 self-hosted 러너에 아무 코드나 올라가면 안 된다. 배포 워크플로는 `workflow_run`으로만 돌아 항상 `main`의 파일이 실행되고, 포크에서 온 PR의 워크플로는 승인해야 돌도록 저장소 설정(Actions → Fork pull request workflows)을 해 두었다. **포크 PR의 실행을 승인하기 전에 `.github/workflows` 변경이 없는지 확인한다.**
+
+### 수동 배포
+
+개발 기기에서 스크립트로 직접 올릴 수도 있다. 커밋된 소스(HEAD)를 서버 폴더에 맞추고 서버에서 빌드해 띄운 다음, 컨테이너가 healthy가 될 때까지 기다린다. 서버의 `.env`와 `data/`는 건드리지 않고, 올라간 커밋은 서버 폴더의 `.deployed`에 남는다.
 
 ```sh
 tools/deploy.sh <ssh 호스트> <서버의 프로젝트 폴더> --dry-run   # 서버에서 바뀔 파일만 확인
