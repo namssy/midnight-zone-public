@@ -3,12 +3,12 @@
  */
 import { BULLET_FAST, CONFIG, type GameState } from '@game/core';
 import type Phaser from 'phaser';
-import { SubPose } from '../logic/subPose.ts';
 import backgroundUrl from '../../../../assets/sprites/bg.png';
+import planktonUrl from '../../../../assets/sprites/plankton.png';
 import directionsUrl from '../../../../assets/sprites/sub_directions.png';
 import turnUrl from '../../../../assets/sprites/sub_turn.png';
-import planktonUrl from '../../../../assets/sprites/plankton.png';
 import urchinUrl from '../../../../assets/sprites/urchin.png';
+import { SubPose } from '../logic/subPose.ts';
 
 /** 캔버스 해상도 배율. 논리 좌표(640×480)는 그대로 두고 카메라 줌으로 맞춘다. */
 export const RENDER_SCALE = 2;
@@ -112,7 +112,8 @@ export class GameView {
       // 프로펠러 프레임(행)은 회전과 독립적으로 틱에 맞춰 돈다.
       const row = Math.floor(state.tick / 6) % 2;
       const columns = sheet === 'turn' ? TURN_COLUMNS : DIRECTION_COLUMNS;
-      this.submarine.setVisible(showPlayer)
+      this.submarine
+        .setVisible(showPlayer)
         .setPosition(x, y)
         .setTexture(sheet === 'turn' ? SUB_TURN : SUB_DIRECTIONS, row * columns + column);
     } else if (showPlayer) {

@@ -1,11 +1,11 @@
 import {
   CONFIG,
-  InputRecorder,
-  RULESET_VERSION,
   createGame,
-  step,
   type GameEvent,
   type GameState,
+  InputRecorder,
+  RULESET_VERSION,
+  step,
 } from '@game/core';
 import type { SessionResponse } from '@game/server/api';
 import Phaser from 'phaser';
@@ -287,7 +287,11 @@ export class PlayScene extends Phaser.Scene {
     this.phase = 'countdown';
     this.phaseStartedAt = performance.now();
     this.pauseInfo = null;
-    this.countdownText = h('div', { class: 'huge' }, String(Math.ceil(CONFIG.pause.resumeCountdownMs / 1000)));
+    this.countdownText = h(
+      'div',
+      { class: 'huge' },
+      String(Math.ceil(CONFIG.pause.resumeCountdownMs / 1000)),
+    );
     showPanel(panel('bare', this.countdownText));
   }
 }

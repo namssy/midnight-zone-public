@@ -21,7 +21,7 @@ body {
   height: 100%;
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+  font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
   overflow: hidden;
   overscroll-behavior: none;
   -webkit-user-select: none;
@@ -96,13 +96,13 @@ body.touch #pad {
 }
 /* nipplejs가 인라인 스타일로 색과 크기를 넣으므로 !important로 덮는다. */
 #pad .joystick .back {
-  background-image: url('../../../assets/sprites/joy_base.png') !important;
+  background-image: url("../../../assets/sprites/joy_base.png") !important;
 }
 #pad .joystick .front {
   width: 56px !important;
   height: 56px !important;
   margin: -28px 0 0 -28px !important;
-  background-image: url('../../../assets/sprites/joy_knob.png') !important;
+  background-image: url("../../../assets/sprites/joy_knob.png") !important;
 }
 body.touch #hud-button {
   min-width: 48px;
@@ -149,7 +149,7 @@ body.touch #hud-button {
   color: var(--dim);
 }
 #hud-bullets::before {
-  content: '● ';
+  content: "● ";
   font-size: 0.7em;
 }
 #hud-button {

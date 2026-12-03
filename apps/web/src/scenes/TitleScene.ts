@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { isTouchDevice } from '../controls.ts';
-import { music, musicToggleButton } from '../music.ts';
 import { NICKNAME_MAX, normalizeNickname } from '../logic/nickname.ts';
+import { music, musicToggleButton } from '../music.ts';
 import { GameView, setupStage } from '../render/GameView.ts';
 import { loadNickname, saveNickname } from '../storage.ts';
 import { clearPanel, h, isTyping, listen, panel, showPanel } from '../ui.ts';

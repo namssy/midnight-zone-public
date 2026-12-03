@@ -43,7 +43,8 @@ async function request<T>(method: string, url: string, body?: unknown, timeoutMs
 }
 
 export const api = {
-  createSession: (timeoutMs: number) => request<SessionResponse>('POST', '/api/sessions', undefined, timeoutMs),
+  createSession: (timeoutMs: number) =>
+    request<SessionResponse>('POST', '/api/sessions', undefined, timeoutMs),
   submitRun: (body: SubmitRunRequest) => request<RunResponse>('POST', '/api/runs', body),
   setNickname: (runId: number, sessionId: string, nickname: string) =>
     request<RunResponse>('PUT', `/api/runs/${runId}/nickname`, { sessionId, nickname }),

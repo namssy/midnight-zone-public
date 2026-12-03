@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   CONFIG,
+  createGame,
+  encodeRle,
+  hashState,
   INPUT_DOWN,
   INPUT_LEFT,
   INPUT_RIGHT,
   INPUT_UP,
   RULESET_VERSION,
-  createGame,
-  encodeRle,
-  hashState,
   simulateReplay,
   step,
   targetBulletCount,
@@ -124,12 +124,35 @@ describe('replay verification', () => {
 
 describe('RLE', () => {
   it('encodes runs', () => {
-    expect(encodeRle([0, 0, 5, 5, 5, 0])).toEqual([[0, 2], [5, 3], [0, 1]]);
+    expect(encodeRle([0, 0, 5, 5, 5, 0])).toEqual([
+      [0, 2],
+      [5, 3],
+      [0, 1],
+    ]);
   });
 
   it('validates untrusted input', () => {
-    expect(validateRle([[0, 2], [15, 3]])).toBe(5);
-    for (const bad of [null, [], [[16, 1]], [[0, 0]], [[0, 1.5]], [[0, -1]], [[0]], [[0, 1, 2]], ['x'], [[0, CONFIG.maxTicks], [1, 1]]]) {
+    expect(
+      validateRle([
+        [0, 2],
+        [15, 3],
+      ]),
+    ).toBe(5);
+    for (const bad of [
+      null,
+      [],
+      [[16, 1]],
+      [[0, 0]],
+      [[0, 1.5]],
+      [[0, -1]],
+      [[0]],
+      [[0, 1, 2]],
+      ['x'],
+      [
+        [0, CONFIG.maxTicks],
+        [1, 1],
+      ],
+    ]) {
       expect(validateRle(bad)).toBeNull();
     }
   });

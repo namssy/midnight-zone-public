@@ -1,15 +1,19 @@
 @font-face {
   font-family: Galmuri;
-  src: url('../../../assets/fonts/Galmuri11.woff2') format('woff2');
+  src: url("../../../assets/fonts/Galmuri11.woff2") format("woff2");
 }
 
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
 
 body {
   margin: 0;
   background: #040910;
   color: #dff6ff;
-  font: 12px Galmuri, monospace;
+  font:
+    12px Galmuri,
+    monospace;
 }
 
 .phone {
@@ -27,10 +31,21 @@ body {
   padding: 6px 4px 16px;
 }
 
-.label { display: block; color: #9ab8c7; margin-bottom: 4px; }
-#time { font-size: 36px; }
-.unit { margin-left: 6px; color: #9ab8c7; }
-.count strong { font-size: 24px; }
+.label {
+  display: block;
+  color: #9ab8c7;
+  margin-bottom: 4px;
+}
+#time {
+  font-size: 36px;
+}
+.unit {
+  margin-left: 6px;
+  color: #9ab8c7;
+}
+.count strong {
+  font-size: 24px;
+}
 
 button {
   background-color: #102638;
@@ -43,14 +58,17 @@ button {
 }
 
 #pause {
-  background-image: url('../../../assets/sprites/icon_pause.png');
+  background-image: url("../../../assets/sprites/icon_pause.png");
   background-position: center;
   background-repeat: no-repeat;
   background-size: 24px;
   image-rendering: pixelated;
 }
 
-#pause:disabled { opacity: 0.5; cursor: default; }
+#pause:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
 
 .arena {
   position: relative;
@@ -60,7 +78,11 @@ button {
   background: #071522;
 }
 
-#preview-game canvas { display: block; width: 100%; height: auto; }
+#preview-game canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
 
 #overlay {
   position: absolute;
@@ -72,12 +94,24 @@ button {
   background: #081521;
 }
 
-#overlay[hidden] { display: none; }
-#overlay strong { font-size: 24px; }
-#continue { padding-inline: 20px; }
+#overlay[hidden] {
+  display: none;
+}
+#overlay strong {
+  font-size: 24px;
+}
+#continue {
+  padding-inline: 20px;
+}
 
-.controls { padding: 16px 0 4px; text-align: center; }
-.controls p { margin: 10px 0 0; color: #9ab8c7; }
+.controls {
+  padding: 16px 0 4px;
+  text-align: center;
+}
+.controls p {
+  margin: 10px 0 0;
+  color: #9ab8c7;
+}
 
 #pad {
   display: grid;
@@ -88,16 +122,20 @@ button {
   cursor: grab;
 }
 
-.ring, #knob { background-size: contain; image-rendering: pixelated; }
+.ring,
+#knob {
+  background-size: contain;
+  image-rendering: pixelated;
+}
 .ring {
   position: relative;
   width: 128px;
   height: 128px;
-  background-image: url('../../../assets/sprites/joy_base.png');
+  background-image: url("../../../assets/sprites/joy_base.png");
 }
 
 #knob {
   position: absolute;
   inset: 36px;
-  background-image: url('../../../assets/sprites/joy_knob.png');
+  background-image: url("../../../assets/sprites/joy_knob.png");
 }

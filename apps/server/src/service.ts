@@ -1,5 +1,5 @@
 import { randomBytes, randomInt } from 'node:crypto';
-import { CONFIG, RULESET_VERSION, TICK_RATE, simulateReplay, type InputRle } from '@game/core';
+import { CONFIG, type InputRle, RULESET_VERSION, simulateReplay, TICK_RATE } from '@game/core';
 import { and, eq, isNull, lt, sql } from 'drizzle-orm';
 import type {
   ApiErrorCode,
@@ -64,8 +64,7 @@ export class GameService {
     }
 
     const simMs = (totalTicks * 1000) / TICK_RATE;
-    const minElapsedMs =
-      simMs - LIMITS.minElapsedToleranceMs - simMs * LIMITS.minElapsedToleranceRatio;
+    const minElapsedMs = simMs - LIMITS.minElapsedToleranceMs - simMs * LIMITS.minElapsedToleranceRatio;
     if (elapsedMs < minElapsedMs) throw new ServiceError('too-fast', 422);
     if (elapsedMs > simMs + CONFIG.pause.allowanceMs + LIMITS.maxElapsedSlackMs) {
       throw new ServiceError('too-slow', 422);
