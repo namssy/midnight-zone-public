@@ -20,6 +20,8 @@ export interface RequestInfo {
   userAgent: string | undefined;
   host: string | undefined;
   referer: string | undefined;
+  /** 판 시작과 기록 제출일 때의 게임 모드. */
+  mode?: string | undefined;
 }
 
 /** 요청이 지어낼 수 있는 값(host, source)이 하루에 만들 수 있는 종류의 상한. 넘으면 'other'로 모은다. */
@@ -77,6 +79,9 @@ export interface DayReport {
   sessions: number;
   /** 끝까지 해서 기록이 제출된 판 수. */
   runs: number;
+  /** 그중 아이템전으로 시작한 판과 끝낸 판 (나머지는 클래식). */
+  itemSessions: number;
+  itemRuns: number;
   runsRejected: number;
   nicknames: number;
   /** 한 사람이 가장 많이 시작한 판 수. */
@@ -149,6 +154,8 @@ export class Stats {
       const host = info.host?.toLowerCase() ?? '';
       bump('host', capped('host', SAFE_NAME.test(host) ? host : 'other'));
       if (event === 'visit') bump('source', capped('source', sourceOf(info)));
+      // 모드는 서버가 확인한 값만 들어온다 (요청이 지어낼 수 없다).
+      if (info.mode !== undefined && (event === 'session' || event === 'run')) bump('mode', info.mode);
 
       const visitor = this.visitorHash(tx, day, info);
       const column =
@@ -231,6 +238,8 @@ export class Stats {
           players: v?.players ?? 0,
           sessions: humans(day, 'session'),
           runs: humans(day, 'run'),
+          itemSessions: count(day, 'session', 'mode', 'item'),
+          itemRuns: count(day, 'run', 'mode', 'item'),
           runsRejected: humans(day, 'run_rejected'),
           nicknames: humans(day, 'nickname'),
           maxSessionsPerPlayer: v?.max_sessions ?? 0,

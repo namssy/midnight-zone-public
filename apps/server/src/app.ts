@@ -4,7 +4,7 @@ import { constants as zlib } from 'node:zlib';
 import compress from '@fastify/compress';
 import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
-import { CONFIG, INPUT_MAX, RULESET_VERSION } from '@game/core';
+import { CONFIG, GAME_MODES, INPUT_MAX, RULESET_VERSIONS } from '@game/core';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { ApiError, RankingsResponse } from './api-types.ts';
@@ -57,6 +57,11 @@ const submitSchema = z.object({
   claimedTicks: z.number().int().min(1).max(CONFIG.maxTicks),
   nickname: nicknameSchema.optional(),
 });
+
+const modeSchema = z.enum(GAME_MODES);
+/** 본문 없이 보내는 예전 클라이언트도 받는다. mode가 없으면 클래식이다. */
+const sessionBodySchema = z.object({ mode: modeSchema.optional() }).nullish();
+const rankingsQuerySchema = z.object({ mode: modeSchema.optional() });
 
 const nicknameBodySchema = z.object({ sessionId: sessionIdSchema, nickname: nicknameSchema });
 
@@ -151,6 +156,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         userAgent: request.headers['user-agent'],
         host: request.host,
         referer: request.headers.referer,
+        mode: request.statsMode,
       });
     } catch (error) {
       request.log.warn(error, 'stats');
@@ -193,9 +199,21 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     return reply.status(500).send({ error: 'internal' } satisfies ApiError);
   });
 
-  app.post('/api/sessions', limit(30), () => service.createSession());
+  // 집계에 쓸 모드. 핸들러가 서버에서 확인한 값만 적는다.
+  app.decorateRequest('statsMode', undefined);
 
-  app.post('/api/runs', limit(20), (request) => service.submitRun(submitSchema.parse(request.body)));
+  app.post('/api/sessions', limit(30), (request) => {
+    const mode = sessionBodySchema.parse(request.body)?.mode ?? 'classic';
+    request.statsMode = mode;
+    return service.createSession(mode);
+  });
+
+  app.post('/api/runs', limit(20), (request) => {
+    // 모드는 받지 않는다. 세션에 적힌 모드로 검증하고 그 모드의 랭킹에 넣는다.
+    const { mode, ...run } = service.submitRun(submitSchema.parse(request.body));
+    request.statsMode = mode;
+    return run;
+  });
 
   app.put('/api/runs/:id/nickname', limit(10), (request) => {
     const { id } = runIdParamsSchema.parse(request.params);
@@ -203,10 +221,10 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     return service.setNickname(id, body.sessionId, body.nickname);
   });
 
-  app.get(
-    '/api/rankings',
-    (): RankingsResponse => ({ rulesetVersion: RULESET_VERSION, entries: service.rankings() }),
-  );
+  app.get('/api/rankings', (request): RankingsResponse => {
+    const mode = rankingsQuerySchema.parse(request.query).mode ?? 'classic';
+    return { mode, rulesetVersion: RULESET_VERSIONS[mode], entries: service.rankings(mode) };
+  });
 
   app.get('/api/runs/:id/replay', (request) => {
     const { id } = runIdParamsSchema.parse(request.params);
@@ -251,6 +269,9 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
 }
 
 declare module 'fastify' {
+  interface FastifyRequest {
+    statsMode: 'classic' | 'item' | undefined;
+  }
   interface FastifyInstance {
     service: GameService;
     stats: Stats;

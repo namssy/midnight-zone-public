@@ -2,7 +2,17 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { brotliDecompressSync, gunzipSync } from 'node:zlib';
-import { CONFIG, createGame, encodeRle, type InputRle, RULESET_VERSION, step, TICK_RATE } from '@game/core';
+import {
+  CONFIG,
+  createGame,
+  encodeRle,
+  type GameMode,
+  type InputRle,
+  RULESET_VERSION,
+  RULESET_VERSIONS,
+  step,
+  TICK_RATE,
+} from '@game/core';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -27,8 +37,8 @@ afterEach(async () => {
 });
 
 /** 주어진 시드로 가만히 있다가(또는 주어진 입력으로) 맞을 때까지의 입력. */
-function playUntilHit(seed: number, input = 0): number[] {
-  const state = createGame(seed);
+function playUntilHit(seed: number, input = 0, mode: GameMode = 'classic'): number[] {
+  const state = createGame(seed, mode);
   const inputs: number[] = [];
   while (!state.dead) {
     inputs.push(input);
@@ -39,8 +49,12 @@ function playUntilHit(seed: number, input = 0): number[] {
 
 const simMs = (ticks: number): number => (ticks * 1000) / TICK_RATE;
 
-async function newSession(): Promise<SessionResponse> {
-  const response = await app.inject({ method: 'POST', url: '/api/sessions' });
+async function newSession(mode?: GameMode): Promise<SessionResponse> {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/api/sessions',
+    ...(mode === undefined ? {} : { payload: { mode } }),
+  });
   expect(response.statusCode).toBe(200);
   return response.json();
 }
@@ -50,9 +64,13 @@ function submit(body: { sessionId: string; inputs: InputRle; claimedTicks: numbe
 }
 
 /** 세션을 받고, 정상적으로 플레이하고, 플레이 시간만큼 시계를 돌린 뒤 제출한다. */
-async function playAndSubmit(nickname?: string, input = 0): Promise<RunResponse & { sessionId: string }> {
-  const session = await newSession();
-  const inputs = playUntilHit(session.seed, input);
+async function playAndSubmit(
+  nickname?: string,
+  input = 0,
+  mode?: GameMode,
+): Promise<RunResponse & { sessionId: string }> {
+  const session = await newSession(mode);
+  const inputs = playUntilHit(session.seed, input, session.mode);
   now += simMs(inputs.length) + 2000;
   const response = await submit({
     sessionId: session.sessionId,
@@ -64,8 +82,9 @@ async function playAndSubmit(nickname?: string, input = 0): Promise<RunResponse 
   return { ...response.json(), sessionId: session.sessionId };
 }
 
-async function rankings(): Promise<RankingsResponse> {
-  return (await app.inject({ method: 'GET', url: '/api/rankings' })).json();
+async function rankings(mode?: GameMode): Promise<RankingsResponse> {
+  const url = mode === undefined ? '/api/rankings' : `/api/rankings?mode=${mode}`;
+  return (await app.inject({ method: 'GET', url })).json();
 }
 
 describe('POST /api/sessions', () => {
@@ -374,6 +393,93 @@ describe('GET /api/rankings', () => {
     insertRun({ nickname: 'Low', ticks: 1, createdAt: 4 });
     const run = await playAndSubmit('Me');
     expect(run.rank).toBe(2);
+  });
+});
+
+describe('게임 모드', () => {
+  it('mode가 없는 세션 요청은 클래식이다', async () => {
+    const session = await newSession();
+    expect(session).toMatchObject({ mode: 'classic', rulesetVersion: RULESET_VERSIONS.classic });
+    const empty = await app.inject({ method: 'POST', url: '/api/sessions', payload: {} });
+    expect(empty.json()).toMatchObject({ mode: 'classic' });
+  });
+
+  it('아이템전 세션을 발급하고, 알 수 없는 모드는 거절한다', async () => {
+    const session = await newSession('item');
+    expect(session).toMatchObject({ mode: 'item', rulesetVersion: RULESET_VERSIONS.item });
+    const bad = await app.inject({ method: 'POST', url: '/api/sessions', payload: { mode: 'hard' } });
+    expect(bad.statusCode).toBe(400);
+    expect((await app.inject({ method: 'GET', url: '/api/rankings?mode=hard' })).statusCode).toBe(400);
+  });
+
+  it('세션의 모드로 검증한다: 아이템전 세션에 클래식으로 플레이한 입력은 통과하지 못한다', async () => {
+    const session = await newSession('item');
+    const inputs = playUntilHit(session.seed, 0, 'classic');
+    now += simMs(inputs.length) + 2000;
+    const response = await submit({
+      sessionId: session.sessionId,
+      inputs: encodeRle(inputs),
+      claimedTicks: inputs.length,
+    });
+    expect(response.statusCode).toBe(422);
+    expect(response.json()).toEqual({ error: 'replay-invalid' });
+  });
+
+  it('제출 때 보낸 mode는 무시한다 (클래식 세션의 기록을 아이템전 랭킹에 올릴 수 없다)', async () => {
+    const session = await newSession();
+    const inputs = playUntilHit(session.seed);
+    now += simMs(inputs.length) + 2000;
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/runs',
+      payload: {
+        sessionId: session.sessionId,
+        inputs: encodeRle(inputs),
+        claimedTicks: inputs.length,
+        nickname: '클래식',
+        mode: 'item',
+      },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().mode).toBeUndefined();
+    expect((await rankings('item')).entries).toEqual([]);
+    expect((await rankings('classic')).entries.map((e) => e.nickname)).toEqual(['클래식']);
+  });
+
+  it('랭킹과 순위는 모드별로 나뉘고, 닉네임은 두 모드에 같이 쓴다', async () => {
+    const classicA = await playAndSubmit('같은이름', 0, 'classic');
+    const itemA = await playAndSubmit('같은이름', 0, 'item');
+    const itemB = await playAndSubmit('아이템만', 9, 'item');
+    expect(classicA.rank).toBe(1);
+    expect(itemA.rank).toBe(1);
+
+    const classic = await rankings();
+    expect(classic).toMatchObject({ mode: 'classic', rulesetVersion: RULESET_VERSIONS.classic });
+    expect(classic.entries.map((e) => e.runId)).toEqual([classicA.runId]);
+
+    const item = await rankings('item');
+    expect(item).toMatchObject({ mode: 'item', rulesetVersion: RULESET_VERSIONS.item });
+    expect(item.entries.map((e) => e.runId).sort()).toEqual([itemA.runId, itemB.runId].sort());
+    expect(item.entries.map((e) => e.rank)).toEqual([1, 2]);
+  });
+
+  it('리플레이 응답에 모드가 들어 있고 그 모드로 재현된다', async () => {
+    const run = await playAndSubmit('아이템', 5, 'item');
+    const replay = (await app.inject({ method: 'GET', url: `/api/runs/${run.runId}/replay` })).json();
+    expect(replay).toMatchObject({ mode: 'item', rulesetVersion: RULESET_VERSIONS.item, ticks: run.ticks });
+    expect(playUntilHit(replay.seed, 5, 'item')).toHaveLength(run.ticks);
+    expect(db.select().from(runs).where(eq(runs.id, run.runId)).get()?.mode).toBe('item');
+  });
+
+  it('나중에 붙인 닉네임의 순위도 그 기록의 모드에서 센다', async () => {
+    await playAndSubmit('클래식고수', 0, 'classic');
+    const run = await playAndSubmit(undefined, 0, 'item');
+    const response = await app.inject({
+      method: 'PUT',
+      url: `/api/runs/${run.runId}/nickname`,
+      payload: { sessionId: run.sessionId, nickname: '늦은이름' },
+    });
+    expect(response.json()).toMatchObject({ rank: 1 });
   });
 });
 

@@ -1,5 +1,13 @@
 import { randomBytes, randomInt } from 'node:crypto';
-import { CONFIG, type InputRle, RULESET_VERSION, simulateReplay, TICK_RATE } from '@game/core';
+import {
+  CONFIG,
+  type GameMode,
+  type InputRle,
+  isGameMode,
+  RULESET_VERSIONS,
+  simulateReplay,
+  TICK_RATE,
+} from '@game/core';
 import { and, eq, isNull, lt, sql } from 'drizzle-orm';
 import type {
   ApiErrorCode,
@@ -21,6 +29,12 @@ export class ServiceError extends Error {
   }
 }
 
+/** DB에 적힌 모드 문자열을 확인한다. 알 수 없는 값이면 이 서버가 모르는 모드의 기록이다. */
+function modeOf(value: string): GameMode {
+  if (!isGameMode(value)) throw new ServiceError('version-mismatch', 409);
+  return value;
+}
+
 export interface SubmitInput {
   sessionId: string;
   inputs: InputRle;
@@ -34,20 +48,22 @@ export class GameService {
     private readonly now: () => number = Date.now,
   ) {}
 
-  createSession(): SessionResponse {
+  /** 모드는 여기서만 정한다. 제출 때는 받지 않으므로 다른 모드의 랭킹에 기록을 올릴 수 없다. */
+  createSession(mode: GameMode = 'classic'): SessionResponse {
     const session = {
       id: randomBytes(24).toString('base64url'),
       // 시드는 반드시 서버가 고른다 (32비트 정수).
       seed: randomInt(0, 0x1_0000_0000) | 0,
-      rulesetVersion: RULESET_VERSION,
+      mode,
+      rulesetVersion: RULESET_VERSIONS[mode],
       createdAt: this.now(),
     };
     this.db.insert(sessions).values(session).run();
-    return { sessionId: session.id, seed: session.seed, rulesetVersion: session.rulesetVersion };
+    return { sessionId: session.id, seed: session.seed, mode, rulesetVersion: session.rulesetVersion };
   }
 
   /** 설계 8.2절의 검증. 싼 검사를 먼저 하고 재시뮬레이션은 마지막에 한다. */
-  submitRun(input: SubmitInput): RunResponse {
+  submitRun(input: SubmitInput): RunResponse & { mode: GameMode } {
     const now = this.now();
     const session = this.db.select().from(sessions).where(eq(sessions.id, input.sessionId)).get();
     if (!session) throw new ServiceError('session-not-found', 404);
@@ -55,7 +71,8 @@ export class GameService {
 
     const elapsedMs = now - session.createdAt;
     if (elapsedMs > LIMITS.sessionTtlMs) throw new ServiceError('session-expired', 410);
-    if (session.rulesetVersion !== RULESET_VERSION) throw new ServiceError('version-mismatch', 409);
+    const mode = modeOf(session.mode);
+    if (session.rulesetVersion !== RULESET_VERSIONS[mode]) throw new ServiceError('version-mismatch', 409);
 
     let totalTicks = 0;
     for (const run of input.inputs) totalTicks += run[1];
@@ -71,6 +88,7 @@ export class GameService {
     }
 
     const result = simulateReplay({
+      mode,
       rulesetVersion: session.rulesetVersion,
       seed: session.seed,
       inputs: input.inputs,
@@ -94,6 +112,7 @@ export class GameService {
           sessionId: session.id,
           nickname: input.nickname ?? null,
           ticks: result.ticks,
+          mode,
           rulesetVersion: session.rulesetVersion,
           inputs: JSON.stringify(input.inputs),
           createdAt: now,
@@ -102,7 +121,7 @@ export class GameService {
       return Number(inserted.lastInsertRowid);
     });
 
-    return { runId, ticks: result.ticks, rank: this.rankOf(result.ticks, now, input.nickname) };
+    return { runId, ticks: result.ticks, rank: this.rankOf(mode, result.ticks, now, input.nickname), mode };
   }
 
   /** 닉네임 없는 기록에 한 번만 닉네임을 붙인다. sessionId가 소유 증명이다. */
@@ -117,11 +136,15 @@ export class GameService {
       .where(and(eq(runs.id, runId), isNull(runs.nickname)))
       .run();
     if (updated.changes !== 1) throw new ServiceError('nickname-already-set', 409);
-    return { runId, ticks: run.ticks, rank: this.rankOf(run.ticks, run.createdAt, nickname) };
+    return {
+      runId,
+      ticks: run.ticks,
+      rank: this.rankOf(modeOf(run.mode), run.ticks, run.createdAt, nickname),
+    };
   }
 
-  /** 현재 규칙 버전, 닉네임별 최고 기록 상위 N. 동점은 먼저 올린 기록이 위. */
-  rankings(): RankingEntry[] {
+  /** 그 모드의 현재 규칙 버전, 닉네임별 최고 기록 상위 N. 동점은 먼저 올린 기록이 위. */
+  rankings(mode: GameMode = 'classic'): RankingEntry[] {
     const rows = this.db.all<{ id: number; nickname: string; ticks: number; created_at: number }>(sql`
       SELECT id, nickname, ticks, created_at FROM (
         SELECT id, nickname, ticks, created_at,
@@ -129,7 +152,8 @@ export class GameService {
                  PARTITION BY nickname ORDER BY ticks DESC, created_at ASC, id ASC
                ) AS position
         FROM runs
-        WHERE ruleset_version = ${RULESET_VERSION} AND nickname IS NOT NULL AND hidden = 0
+        WHERE mode = ${mode} AND ruleset_version = ${RULESET_VERSIONS[mode]}
+          AND nickname IS NOT NULL AND hidden = 0
       )
       WHERE position = 1
       ORDER BY ticks DESC, created_at ASC, id ASC
@@ -156,6 +180,7 @@ export class GameService {
       runId: row.run.id,
       nickname: row.run.nickname,
       ticks: row.run.ticks,
+      mode: modeOf(row.run.mode),
       rulesetVersion: row.run.rulesetVersion,
       seed: row.seed,
       inputs: JSON.parse(row.run.inputs) as InputRle,
@@ -176,13 +201,14 @@ export class GameService {
   }
 
   /**
-   * 이 기록보다 앞서는 다른 닉네임의 수 + 1.
+   * 같은 모드에서 이 기록보다 앞서는 다른 닉네임의 수 + 1.
    * 같은 닉네임의 다른 기록은 세지 않는다 (랭킹에는 닉네임별 최고 기록만 나온다).
    */
-  private rankOf(ticks: number, createdAt: number, nickname: string | undefined): number {
+  private rankOf(mode: GameMode, ticks: number, createdAt: number, nickname: string | undefined): number {
     const row = this.db.get<{ ahead: number }>(sql`
       SELECT COUNT(DISTINCT nickname) AS ahead FROM runs
-      WHERE ruleset_version = ${RULESET_VERSION} AND nickname IS NOT NULL AND hidden = 0
+      WHERE mode = ${mode} AND ruleset_version = ${RULESET_VERSIONS[mode]}
+        AND nickname IS NOT NULL AND hidden = 0
         AND nickname IS NOT ${nickname ?? null}
         AND (ticks > ${ticks} OR (ticks = ${ticks} AND created_at < ${createdAt}))
     `);

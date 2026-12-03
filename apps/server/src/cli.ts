@@ -1,7 +1,7 @@
 /**
  * 관리 CLI (설계 8.6절). 관리용 HTTP API 대신 컨테이너 안에서 실행한다.
  *
- *   list [--limit N] [--nickname NAME] [--hidden]   기록 목록
+ *   list [--limit N] [--nickname NAME] [--mode MODE] [--hidden]   기록 목록 (MODE: classic, item)
  *   hide <runId...>                                 기록 숨김
  *   unhide <runId...>                               숨김 해제
  *   hide-nickname <nickname>                        닉네임 단위 일괄 숨김
@@ -21,6 +21,7 @@ const { values, positionals } = parseArgs({
   options: {
     limit: { type: 'string', default: '50' },
     nickname: { type: 'string' },
+    mode: { type: 'string' },
     hidden: { type: 'boolean', default: false },
     days: { type: 'string', default: '14' },
   },
@@ -46,6 +47,7 @@ switch (command) {
   case 'list': {
     const filters: SQL[] = [];
     if (values.nickname !== undefined) filters.push(eq(runs.nickname, values.nickname));
+    if (values.mode !== undefined) filters.push(eq(runs.mode, values.mode));
     if (values.hidden) filters.push(eq(runs.hidden, true));
     const rows = db
       .select()
@@ -58,6 +60,7 @@ switch (command) {
       rows.map((row) => ({
         id: row.id,
         nickname: row.nickname ?? '(없음)',
+        mode: row.mode,
         seconds: (row.ticks / TICK_RATE).toFixed(2),
         version: row.rulesetVersion,
         hidden: row.hidden,
@@ -104,6 +107,8 @@ switch (command) {
         플레이한_사람: d.players,
         시작한_판: d.sessions,
         끝낸_판: d.runs,
+        아이템전_시작: d.itemSessions,
+        아이템전_끝: d.itemRuns,
         완주율: percent(d.runs, d.sessions),
         '1인당_판': d.players === 0 ? '-' : (d.sessions / d.players).toFixed(1),
         '1인_최다': d.maxSessionsPerPlayer,

@@ -8,8 +8,8 @@
  *   pnpm --filter @game/core determinism
  *
  * 확인하는 것:
- *   1. 골든 리플레이(test/golden/v<버전>.json)가 저장된 결과와 같다.
- *   2. 시드별로 의사 난수 입력을 넣어 맞을 때까지 돌린 결과가 엔진끼리 같다.
+ *   1. 골든 리플레이(test/golden/v<버전>.json, item-v<버전>.json)가 저장된 결과와 같다.
+ *   2. 모드별, 시드별로 의사 난수 입력을 넣어 맞을 때까지 돌린 결과가 엔진끼리 같다.
  */
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -27,17 +27,17 @@ const bundle = await build({
 const coreSource = bundle.outputFiles[0].text;
 
 /** 각 엔진 안에서 실행된다. 바깥 변수를 쓰지 않는다. */
-function runCases(goldens, seeds) {
+function runCases(goldens, cases) {
   const { simulateReplay, createGame, step, hashState } = Core;
   const results = [];
   for (const golden of goldens) {
     const r = simulateReplay(golden.replay);
     results.push(r.ok ? `${r.ticks}:${r.hash}` : `invalid:${r.reason}`);
   }
-  for (const seed of seeds) {
+  for (const { seed, mode } of cases) {
     // 입력은 정수 LCG로 만든다 (엔진마다 같은 입력열). 몇 틱마다 방향을 바꾼다.
     let lcg = seed >>> 0;
-    const state = createGame(seed);
+    const state = createGame(seed, mode);
     let input = 0;
     while (!state.dead && state.tick < 20000) {
       if (state.tick % 7 === 0) {
@@ -51,14 +51,17 @@ function runCases(goldens, seeds) {
   return results;
 }
 
-const version = vm.runInNewContext(`${coreSource}; Core.RULESET_VERSION`);
-const goldens = JSON.parse(readFileSync(new URL(`../test/golden/v${version}.json`, import.meta.url), 'utf8'));
+const versions = JSON.parse(vm.runInNewContext(`${coreSource}; JSON.stringify(Core.RULESET_VERSIONS)`));
+const readGoldens = (name) =>
+  JSON.parse(readFileSync(new URL(`../test/golden/${name}`, import.meta.url), 'utf8'));
+const goldens = [...readGoldens(`v${versions.classic}.json`), ...readGoldens(`item-v${versions.item}.json`)];
 const seeds = [3, 1234567, -42, 0x7fffffff, -0x80000000, 20261202, 99991, 5];
+const cases = ['classic', 'item'].flatMap((mode) => seeds.map((seed) => ({ seed, mode })));
 const expectedGoldens = goldens.map((g) => `${g.ticks}:${g.hash}`);
 
 const results = {
   node: vm.runInNewContext(
-    `${coreSource}; (${runCases})(${JSON.stringify(goldens)}, ${JSON.stringify(seeds)})`,
+    `${coreSource}; (${runCases})(${JSON.stringify(goldens)}, ${JSON.stringify(cases)})`,
   ),
 };
 for (const [name, type] of Object.entries({ chromium, firefox, webkit })) {
@@ -67,7 +70,7 @@ for (const [name, type] of Object.entries({ chromium, firefox, webkit })) {
     const page = await browser.newPage();
     await page.addScriptTag({ content: coreSource });
     results[name] = await page.evaluate(
-      `(${runCases})(${JSON.stringify(goldens)}, ${JSON.stringify(seeds)})`,
+      `(${runCases})(${JSON.stringify(goldens)}, ${JSON.stringify(cases)})`,
     );
     results[`${name} version`] = browser.version();
   } finally {
@@ -77,16 +80,20 @@ for (const [name, type] of Object.entries({ chromium, firefox, webkit })) {
 
 let failed = false;
 const engines = ['node', 'chromium', 'firefox', 'webkit'];
-console.log(`ruleset v${version} · node ${process.versions.node} (V8 ${process.versions.v8})`);
+console.log(
+  `ruleset classic v${versions.classic}, item v${versions.item} · node ${process.versions.node} (V8 ${process.versions.v8})`,
+);
 for (const name of engines.slice(1)) console.log(`${name} ${results[`${name} version`]}`);
 console.log('');
 results.node.forEach((expected, i) => {
-  const label = i < goldens.length ? `golden #${i}` : `seed ${seeds[i - goldens.length]}`;
+  const c = cases[i - goldens.length];
+  const label =
+    i < goldens.length ? `golden #${i} ${goldens[i].replay.mode ?? 'classic'}` : `${c.mode} seed ${c.seed}`;
   const golden = i < goldens.length ? expectedGoldens[i] : expected;
   const mismatched = engines.filter((name) => results[name][i] !== golden);
   if (mismatched.length > 0) failed = true;
   console.log(
-    `${mismatched.length === 0 ? 'ok  ' : 'FAIL'} ${label.padEnd(18)} ${golden}` +
+    `${mismatched.length === 0 ? 'ok  ' : 'FAIL'} ${label.padEnd(24)} ${golden}` +
       (mismatched.length === 0
         ? ''
         : `  ← 다른 엔진: ${mismatched.map((n) => `${n}=${results[n][i]}`).join(', ')}`),

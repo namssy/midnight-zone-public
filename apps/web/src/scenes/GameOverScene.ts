@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { ApiRequestError } from '../api.ts';
 import { formatSeconds, NICKNAME_MAX, normalizeNickname } from '../logic/nickname.ts';
+import { MODE_NAMES } from '../storage.ts';
 import { clearPanel, h, isTyping, listen, panel, showPanel } from '../ui.ts';
 import type { GameOverData } from './PlayScene.ts';
 
@@ -49,6 +50,7 @@ export class GameOverScene extends Phaser.Scene {
       panel(
         '',
         h('h2', {}, '게임 오버'),
+        this.result.mode !== 'classic' && h('p', { class: 'accent' }, MODE_NAMES[this.result.mode]),
         h('p', { class: 'big' }, `${formatSeconds(this.result.ticks)}초`),
         this.status(),
         h(

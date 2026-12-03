@@ -2,9 +2,11 @@ import {
   CONFIG,
   createGame,
   type GameEvent,
+  type GameMode,
   type GameState,
   InputRecorder,
-  RULESET_VERSION,
+  ITEM_CONFIG,
+  RULESET_VERSIONS,
   step,
 } from '@game/core';
 import type { SessionResponse } from '@game/server/api';
@@ -12,12 +14,13 @@ import Phaser from 'phaser';
 import { api } from '../api.ts';
 import { readInput } from '../controls.ts';
 import { TICK_MS, TickClock } from '../logic/clock.ts';
+import { ITEM_INFO } from '../logic/items.ts';
 import { formatSeconds } from '../logic/nickname.ts';
 import { PauseBudget } from '../logic/pause.ts';
 import { music, musicToggleButton } from '../music.ts';
-import { GameView } from '../render/GameView.ts';
-import { sfx } from '../sfx.ts';
-import { loadNickname } from '../storage.ts';
+import { ENDING_TICKS, GameView, hudEffectsOf } from '../render/GameView.ts';
+import { playItemEventSound, sfx } from '../sfx.ts';
+import { loadMode, loadNickname, MODE_NAMES } from '../storage.ts';
 import { Submission } from '../submission.ts';
 import { clearPanel, h, hud, listen, panel, showPanel } from '../ui.ts';
 
@@ -27,10 +30,13 @@ const SESSION_WAIT_MS = 2000;
 /** 피격 연출 시간과, 그 동안 총알이 흘러가는 속도 배율 (표시용 슬로모션). */
 const DYING_MS = 1100;
 const DYING_SPEED = 0.15;
+/** 아이템을 먹었을 때 HUD에 이름과 효과를 보여 주는 시간. */
+const ITEM_TOAST_MS = 2000;
 
 type Phase = 'ready' | 'blocked' | 'playing' | 'paused' | 'countdown' | 'dying' | 'over';
 
 export interface GameOverData {
+  mode: GameMode;
   ticks: number;
   submission: Submission;
 }
@@ -38,6 +44,7 @@ export interface GameOverData {
 export class PlayScene extends Phaser.Scene {
   private view!: GameView;
   private state!: GameState;
+  private mode: GameMode = 'classic';
   private phase: Phase = 'ready';
   private readonly clock = new TickClock();
   private recorder = new InputRecorder();
@@ -50,6 +57,8 @@ export class PlayScene extends Phaser.Scene {
   private attempt = 0;
   private pauseInfo: { time: HTMLElement; note: HTMLElement } | null = null;
   private countdownText: HTMLElement | null = null;
+  /** HUD의 아이템 안내를 지울 시각. 0이면 떠 있지 않다. */
+  private toastUntil = 0;
 
   constructor() {
     super('play');
@@ -64,7 +73,10 @@ export class PlayScene extends Phaser.Scene {
     const now = performance.now();
     const attempt = ++this.attempt;
     this.view = new GameView(this);
-    this.state = createGame(0);
+    // 타이틀에서 고른 모드로 한다. 게임오버에서 다시 시작해도 같은 모드다.
+    const mode = loadMode();
+    this.mode = mode;
+    this.state = createGame(0, mode);
     this.phase = 'ready';
     this.recorder = new InputRecorder();
     this.budget = new PauseBudget();
@@ -75,9 +87,10 @@ export class PlayScene extends Phaser.Scene {
     this.drift = 0;
     this.pauseInfo = null;
     this.countdownText = null;
+    this.toastUntil = 0;
 
     // 세션은 매 판을 시작할 때 새로 요청한다. 발급 시각이 경과 시간 검사의 기준이다 (설계 8.2절).
-    api.createSession(SESSION_WAIT_MS).then(
+    api.createSession(mode, SESSION_WAIT_MS).then(
       (session) => {
         if (attempt === this.attempt) this.session = session;
       },
@@ -88,8 +101,9 @@ export class PlayScene extends Phaser.Scene {
 
     // 잔잔한 곡으로 시작한다. 타이틀에서 넘어왔으면 끊지 않고 이어진다.
     music.play('calm');
-    hud.show('', 'pause');
+    hud.show(this.label(), 'pause');
     hud.set(formatSeconds(0), 0);
+    this.updateItemHud();
     hud.onButton(this, () => this.togglePause());
     showPanel(panel('bare', h('div', { class: 'big', role: 'status' }, '준비')));
 
@@ -122,6 +136,10 @@ export class PlayScene extends Phaser.Scene {
         break;
       case 'playing':
         this.advance(this.clock.advance(delta), now);
+        if (this.toastUntil !== 0 && now >= this.toastUntil) {
+          this.toastUntil = 0;
+          hud.setLabel(this.label(this.session ? '' : '오프라인 · 기록 제출 불가'));
+        }
         break;
       case 'paused':
         this.updatePauseInfo(now);
@@ -153,7 +171,8 @@ export class PlayScene extends Phaser.Scene {
 
   private begin(): void {
     const session = this.session;
-    if (session && session.rulesetVersion !== RULESET_VERSION) {
+    // 모드를 모르는 옛 서버는 mode를 돌려주지 않는다. 그때도 새로고침을 안내한다.
+    if (session && (session.mode !== this.mode || session.rulesetVersion !== RULESET_VERSIONS[this.mode])) {
       // 배포 직후 캐시된 옛 클라이언트다. 그대로 플레이하면 정상 기록이 검증에서 탈락한다 (설계 6.6절).
       this.phase = 'blocked';
       showPanel(
@@ -168,10 +187,10 @@ export class PlayScene extends Phaser.Scene {
     }
     // 서버에 연결할 수 없으면 시드를 로컬에서 만들어 플레이는 가능하게 한다 (설계 7.7절).
     const seed = session ? session.seed : crypto.getRandomValues(new Int32Array(1))[0]!;
-    this.state = createGame(seed);
+    this.state = createGame(seed, this.mode);
     this.clock.reset();
     this.phase = 'playing';
-    if (!session) hud.setLabel('오프라인 · 기록 제출 불가');
+    if (!session) hud.setLabel(this.label('오프라인 · 기록 제출 불가'));
     clearPanel();
     sfx.start();
   }
@@ -185,8 +204,22 @@ export class PlayScene extends Phaser.Scene {
       if (this.state.dead) break;
     }
     hud.set(formatSeconds(this.state.tick), this.state.bullets.length);
-    // 판이 어려워지면 빠른 곡으로 넘어간다.
-    if (!this.state.dead) music.playForTick(this.state.tick);
+    this.updateItemHud();
+    // 판이 어려워지면 빠른 곡으로 넘어간다. 아이템전은 수월 구간이 끝날 때다.
+    if (!this.state.dead) {
+      if (this.mode === 'item') music.playForTick(this.state.tick, ITEM_CONFIG.easyTicks);
+      else music.playForTick(this.state.tick);
+    }
+  }
+
+  /** HUD 가운데 글자: 아이템전이면 모드 이름을 붙인다. */
+  private label(note = ''): string {
+    if (this.mode === 'classic') return note;
+    return note === '' ? MODE_NAMES[this.mode] : `${MODE_NAMES[this.mode]} · ${note}`;
+  }
+
+  private updateItemHud(): void {
+    hud.setItems(this.state.items, hudEffectsOf(this.state.items));
   }
 
   /** core가 돌려준 사건 목록으로 효과음과 연출을 낸다 (상태를 비교해 추측하지 않는다). */
@@ -195,11 +228,21 @@ export class PlayScene extends Phaser.Scene {
     for (const event of events) {
       if (event.type === 'spawn') {
         if (event.kind === 1) fastSpawned = true;
-      } else {
+      } else if (event.type === 'hit') {
         this.onHit(event.x, event.y, now);
+      } else {
+        playItemEventSound(event);
+        this.view.itemEvent(event, this.state);
+        if (event.type === 'item-pickup') {
+          // 무엇을 먹었는지 잠깐 알려 준다. 아이템을 외우지 않아도 하면서 익힌다.
+          hud.setLabel(ITEM_INFO[event.kind]!.toast);
+          this.toastUntil = now + ITEM_TOAST_MS;
+        }
       }
     }
     if (fastSpawned) sfx.fastWarning();
+    // 효과가 끝나기 1초 전에 한 번 알린다. 소형화는 끝나는 순간 판정이 커지므로 특히 필요하다.
+    if (hudEffectsOf(this.state.items).some((effect) => effect.left === ENDING_TICKS)) sfx.effectEnding();
   }
 
   private onHit(x: number, y: number, now: number): void {
@@ -224,7 +267,7 @@ export class PlayScene extends Phaser.Scene {
               ...(nickname === null ? {} : { nickname }),
             },
     );
-    const data: GameOverData = { ticks: this.state.tick, submission };
+    const data: GameOverData = { mode: this.mode, ticks: this.state.tick, submission };
     this.time.delayedCall(DYING_MS, () => this.scene.launch('gameover', data));
   }
 

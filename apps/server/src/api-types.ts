@@ -1,9 +1,16 @@
 /** web과 공유하는 API 응답 타입. 타입만 둔다 (런타임 코드 없음). */
-import type { InputRle } from '@game/core';
+import type { GameMode, InputRle } from '@game/core';
+
+/** 본문이 없거나 mode가 없으면 클래식이다. */
+export interface CreateSessionRequest {
+  mode?: GameMode;
+}
 
 export interface SessionResponse {
   sessionId: string;
   seed: number;
+  mode: GameMode;
+  /** 그 모드의 규칙 버전. */
   rulesetVersion: number;
 }
 
@@ -30,6 +37,7 @@ export interface RankingEntry {
 }
 
 export interface RankingsResponse {
+  mode: GameMode;
   rulesetVersion: number;
   entries: RankingEntry[];
 }
@@ -38,6 +46,7 @@ export interface ReplayResponse {
   runId: number;
   nickname: string | null;
   ticks: number;
+  mode: GameMode;
   rulesetVersion: number;
   seed: number;
   inputs: InputRle;
