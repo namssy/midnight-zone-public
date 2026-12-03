@@ -7,21 +7,20 @@ import backgroundUrl from '../../../../assets/sprites/bg.png';
 import bubbleUrl from '../../../../assets/sprites/bubble.png';
 import burstUrl from '../../../../assets/sprites/burst.png';
 import planktonUrl from '../../../../assets/sprites/plankton.png';
-import directionsUrl from '../../../../assets/sprites/sub_directions.png';
-import turnUrl from '../../../../assets/sprites/sub_turn.png';
+import posesUrl from '../../../../assets/sprites/sub_poses.png';
 import urchinUrl from '../../../../assets/sprites/urchin.png';
 import { SubPose } from '../logic/subPose.ts';
 
 /** 캔버스 해상도 배율. 논리 좌표(640×480)는 그대로 두고 카메라 줌으로 맞춘다. */
 export const RENDER_SCALE = 2;
 
-// 잠수정 시트 두 장 (설계 7.3절). 프레임은 25×25, 흰 조종석 점이 가운데 픽셀 (12, 12)에 있어
-// 원점 (0.5, 0.5)가 그대로 피격 중심이다.
-const SUB_TURN = 'deep-sea-submarine-turn';
-const SUB_DIRECTIONS = 'deep-sea-submarine-directions';
+// 잠수정 자세 시트 (설계 7.3절, tools/gen_sub_poses.py). 프레임은 25×25, 흰 조종석 점이 가운데 픽셀 (12, 12)에 있어
+// 원점 (0.5, 0.5)가 그대로 피격 중심이다. 열은 몸을 돌린 정도 5단계, 행은 기울기 5단계 × 프로펠러 2프레임이다.
+const SUB_POSES = 'deep-sea-submarine-poses';
 const SUB_FRAME = 25;
-const TURN_COLUMNS = 5;
-const DIRECTION_COLUMNS = 8;
+const POSE_COLUMNS = 5;
+const POSE_TILT_OFFSET = 2;
+const PROPELLER_FRAMES = 2;
 const BACKGROUND = 'deep-sea-background';
 const PLANKTON = 'deep-sea-plankton';
 const URCHIN = 'deep-sea-urchin';
@@ -77,10 +76,9 @@ export class GameView {
   private bubbles: Bubble[] = [];
 
   static preload(scene: Phaser.Scene): void {
-    if (scene.textures.exists(SUB_TURN)) return;
+    if (scene.textures.exists(SUB_POSES)) return;
     scene.load.image(BACKGROUND, backgroundUrl);
-    scene.load.spritesheet(SUB_TURN, turnUrl, { frameWidth: SUB_FRAME, frameHeight: SUB_FRAME });
-    scene.load.spritesheet(SUB_DIRECTIONS, directionsUrl, { frameWidth: SUB_FRAME, frameHeight: SUB_FRAME });
+    scene.load.spritesheet(SUB_POSES, posesUrl, { frameWidth: SUB_FRAME, frameHeight: SUB_FRAME });
     scene.load.spritesheet(PLANKTON, planktonUrl, { frameWidth: 8, frameHeight: 8 });
     scene.load.spritesheet(URCHIN, urchinUrl, { frameWidth: 12, frameHeight: 12 });
     scene.load.spritesheet(BURST, burstUrl, { frameWidth: 32, frameHeight: 32 });
@@ -94,8 +92,8 @@ export class GameView {
       this.plankton = scene.add.blitter(0, 0, PLANKTON);
       this.urchins = scene.add.blitter(0, 0, URCHIN);
     }
-    if (scene.textures.exists(SUB_TURN) && scene.textures.exists(SUB_DIRECTIONS)) {
-      this.submarine = scene.add.sprite(0, 0, SUB_DIRECTIONS, 0).setOrigin(0.5);
+    if (scene.textures.exists(SUB_POSES)) {
+      this.submarine = scene.add.sprite(0, 0, SUB_POSES, 0).setOrigin(0.5);
     }
     if (scene.textures.exists(BUBBLE)) this.bubbleLayer = scene.add.blitter(0, 0, BUBBLE).setDepth(2);
     if (scene.textures.exists(BURST)) {
@@ -140,14 +138,14 @@ export class GameView {
         // 입력이 아니라 실제로 움직인 양으로 판단한다 (벽에 막히면 돌지 않는다).
         this.pose.move(x - this.submarine.x, y - this.submarine.y);
       }
-      const { sheet, column } = this.pose.frame();
-      // 프로펠러 프레임(행)은 회전과 독립적으로 틱에 맞춰 돈다.
-      const row = Math.floor(state.tick / 6) % 2;
-      const columns = sheet === 'turn' ? TURN_COLUMNS : DIRECTION_COLUMNS;
+      const { column, tilt } = this.pose.frame();
+      // 프로펠러 프레임은 자세와 독립적으로 틱에 맞춰 돈다.
+      const propeller = Math.floor(state.tick / 6) % PROPELLER_FRAMES;
+      const row = (tilt + POSE_TILT_OFFSET) * PROPELLER_FRAMES + propeller;
       this.submarine
         .setVisible(showPlayer)
         .setPosition(x, y)
-        .setTexture(sheet === 'turn' ? SUB_TURN : SUB_DIRECTIONS, row * columns + column);
+        .setFrame(row * POSE_COLUMNS + column);
     } else if (showPlayer) {
       const { x, y } = state.player;
       g.fillStyle(COLORS.player, 0.35);

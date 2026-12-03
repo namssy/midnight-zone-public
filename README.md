@@ -134,6 +134,7 @@ assets/fonts/          한글 도트 글꼴 Galmuri11
 assets/music/          배경음악 (Suno AI 생성)
 tools/deploy.sh        배포 스크립트
 tools/gen_sprites.py   스프라이트 생성 스크립트
+tools/gen_sub_poses.py 잠수정 자세 시트(sub_poses.png) 생성 스크립트
 tools/gen_og.py        링크 미리보기 이미지(og.png), 홈 화면 아이콘, favicon.ico 생성 스크립트
 ```
 
@@ -143,8 +144,9 @@ tools/gen_og.py        링크 미리보기 이미지(og.png), 홈 화면 아이�
 
 | 파일 | 내용 | 크기 |
 |---|---|---|
-| `sub_directions.png` | 잠수정 (플레이어), 이동 방향 8종. 가운데 흰 점이 피격 판정 | 25×25, 8열×2행 |
-| `sub_turn.png` | 잠수정 좌우 전환 (측면, ¾, 정면, ¾, 측면) | 25×25, 5열×2행 |
+| `sub_poses.png` | 잠수정 (플레이어). 몸을 돌린 정도 5단계 × 기울기 5단계. 가운데 흰 점이 피격 판정. 게임이 불러오는 시트이고 `tools/gen_sub_poses.py`가 아래 두 장으로 만든다 | 25×25, 5열×10행 |
+| `sub_directions.png` | 원본: 이동 방향 8종. 측면 그림을 가져다 쓴다 | 25×25, 8열×2행 |
+| `sub_turn.png` | 원본: 좌우 전환 (측면, ¾, 정면, ¾, 측면) | 25×25, 5열×2행 |
 | `sub.png` | 잠수정 초기 그림. 지금은 쓰지 않는다 | 16×16, 2프레임 |
 | `plankton.png` | 발광 플랑크톤 (조준탄) | 8×8, 2프레임 |
 | `urchin.png` | 가시 성게 (빠른탄) | 12×12, 2프레임 |
