@@ -513,7 +513,17 @@ noscript {
   vertical-align: middle;
 }
 
-/* HUD: 실드 개수와 발동 중인 효과. 아이콘 아래의 막대가 남은 시간이다. */
+/* 상태 표시등: hud_effects.png(6열)에서 --col번째 칸. 도트가 뭉개지지 않게 1배나 2배로만 그린다. */
+.status-icon {
+  display: block;
+  width: 1em;
+  height: 1em;
+  background:
+    url("../../../assets/sprites/hud_effects.png") calc(var(--col) * 100% / 5) 0 / 600% 100% no-repeat;
+  image-rendering: pixelated;
+}
+
+/* HUD: 실드 개수와 발동 중인 효과. 표시등 아래의 막대가 남은 시간이다. */
 #hud-effects {
   display: flex;
   align-items: center;
@@ -533,7 +543,7 @@ noscript {
 #hud-effects .pips {
   display: flex;
   gap: var(--px);
-  width: 1.5em;
+  width: 1em;
   height: calc(var(--px) * 1.5);
 }
 #hud-effects .bar {
@@ -551,7 +561,7 @@ noscript {
 #hud-effects .pips b.on {
   background: #5fe3f0;
 }
-#hud-effects .shield.empty .item-icon {
+#hud-effects .shield.empty .status-icon {
   opacity: 0.3;
 }
 #hud-effects .ending {

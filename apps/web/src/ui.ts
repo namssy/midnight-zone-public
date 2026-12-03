@@ -102,7 +102,14 @@ const SHIELD_PIPS = 3;
 let shieldChip: { root: HTMLElement; pips: HTMLElement[] } | null = null;
 const effectChips = new Map<ItemKind, EffectChip>();
 
-const itemIcon = (kind: ItemKind): HTMLElement => h('i', { class: 'item-icon', style: `--item: ${kind}` });
+/**
+ * 상태 표시등(hud_effects.png)의 열. 먹는 아이템(items.png)과 다른 그림을 쓴다:
+ * HUD가 게임 화면 위에 얹히므로, 같은 그림이면 상태 표시를 먹을 수 있는 아이템으로 착각한다.
+ * 소나 펄스와 해일은 먹는 순간 끝나서 상태가 없다.
+ */
+const STATUS_COLUMNS: Readonly<Partial<Record<ItemKind, number>>> = { 0: 0, 1: 1, 4: 2, 5: 3, 6: 4, 7: 5 };
+const statusIcon = (kind: ItemKind): HTMLElement =>
+  h('i', { class: 'status-icon', style: `--col: ${STATUS_COLUMNS[kind] ?? 0}` });
 
 export const hud = {
   /**
@@ -116,7 +123,7 @@ export const hud = {
     if (shieldChip === null || !root.contains(shieldChip.root)) {
       const pips = Array.from({ length: SHIELD_PIPS }, () => h('b', {}));
       shieldChip = {
-        root: h('span', { class: 'fx shield' }, itemIcon(0), h('span', { class: 'pips' }, ...pips)),
+        root: h('span', { class: 'fx shield' }, statusIcon(0), h('span', { class: 'pips' }, ...pips)),
         pips,
       };
       effectChips.clear();
@@ -129,7 +136,7 @@ export const hud = {
       if (chip === undefined) {
         const bar = h('b', {});
         chip = {
-          root: h('span', { class: 'fx' }, itemIcon(effect.kind), h('span', { class: 'bar' }, bar)),
+          root: h('span', { class: 'fx' }, statusIcon(effect.kind), h('span', { class: 'bar' }, bar)),
           bar,
         };
         effectChips.set(effect.kind, chip);
