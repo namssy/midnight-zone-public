@@ -30,13 +30,18 @@ const app = await buildApp({
   db: openDb(dbPath),
   webDist: process.env.WEB_DIST ?? DEFAULT_WEB_DIST,
   publicUrl: publicUrl(process.env.PUBLIC_URL),
+  statsTimeZone: process.env.STATS_TIMEZONE || undefined,
   // 리버스 프록시 뒤에서만 켠다 (프록시 단계 수). 직접 노출된 상태에서 켜면 IP를 속일 수 있다.
   trustProxyHops: trustProxyHops(process.env.TRUST_PROXY),
   logger: true,
 });
 
-app.service.cleanup();
-const cleanupTimer = setInterval(() => app.service.cleanup(), LIMITS.cleanupIntervalMs);
+const cleanup = (): void => {
+  app.service.cleanup();
+  app.stats.cleanup();
+};
+cleanup();
+const cleanupTimer = setInterval(cleanup, LIMITS.cleanupIntervalMs);
 cleanupTimer.unref();
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
