@@ -230,6 +230,95 @@ DECOY = [
 ]
 
 
+# HUD 표시등: 점은 불투명한 판 색으로 바꾸고, o는 파낸 기호로 쓴다.
+HUD_EFFECTS = [
+    ("a", [  # 실드
+        "............",
+        ".....oo.....",
+        "..oooooooo..",
+        "..o..ooooo..",
+        "..o.oooooo..",
+        "..oooooooo..",
+        "..oooooooo..",
+        "...oooooo...",
+        "...oooooo...",
+        "....oooo....",
+        ".....oo.....",
+        "............",
+    ]),
+    ("m", [  # 소형화
+        "............",
+        ".o.o....o.o.",
+        "..oo....oo..",
+        ".ooo....ooo.",
+        "............",
+        ".....oo.....",
+        ".....oo.....",
+        "............",
+        ".ooo....ooo.",
+        "..oo....oo..",
+        ".o.o....o.o.",
+        "............",
+    ]),
+    ("i", [  # 한류
+        "............",
+        ".....oo.....",
+        "....oooo....",
+        "..o..oo..o..",
+        ".ooo.oo.ooo.",
+        "...oooooo...",
+        "...oooooo...",
+        ".ooo.oo.ooo.",
+        "..o..oo..o..",
+        "....oooo....",
+        ".....oo.....",
+        "............",
+    ]),
+    ("v", [  # 먹물
+        "............",
+        "......o.....",
+        ".....oo.....",
+        ".....ooo..o.",
+        "....oooo....",
+        "...oooooo...",
+        "..oo.ooooo..",
+        "..o.oooooo..",
+        "..oooooooo..",
+        "...oooooo...",
+        ".o..oooo....",
+        "............",
+    ]),
+    ("f", [  # 물고기 모양 미끼와 바늘
+        "............",
+        "......o.....",
+        "......o.....",
+        ".....ooo....",
+        ".o..ooooo...",
+        ".oooooooo.o.",
+        "..ooooooooo.",
+        ".ooo.oooo...",
+        ".o....o.....",
+        "......o..o..",
+        ".......oo...",
+        "............",
+    ]),
+    ("j", [  # 부스터
+        "............",
+        "............",
+        ".oo...oo....",
+        "..oo...oo...",
+        "...oo...oo..",
+        "....oo...oo.",
+        "....oo...oo.",
+        "...oo...oo..",
+        "..oo...oo...",
+        ".oo...oo....",
+        "............",
+        "............",
+    ]),
+]
+
+
 ICON_PAUSE = [
     "............",
     "............",
@@ -491,6 +580,7 @@ def main():
     save(strip(burst_frames()), "burst.png")
     save(strip(bubble_strip()), "bubble.png")
     save(item_sheet(), "items.png")
+    save(strip([grid(symbol, {".": plate}) for plate, symbol in HUD_EFFECTS]), "hud_effects.png")
     save(strip(pickup_frames()), "item_pickup.png")
     save(shield_sheet(), "shield_aura.png")
     save(strip([grid(DECOY), grid(DECOY, {"h": "w", "m": "f", "f": "v"})]), "decoy.png")
