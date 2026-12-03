@@ -60,7 +60,7 @@ apps/server     Fastify + SQLite(Drizzle) + zod. 세션 발급, 리플레이 검
 ```
 
 - **결정론을 지키는 규칙.** core 안에서는 `Math.random`, `Date`, 삼각함수와 초월함수를 쓰지 않는다 (JavaScript 엔진마다 결과가 다를 수 있다). 사칙연산과 `Math.sqrt`, 정수 난수만 쓰고, 난수 라이브러리는 버전을 고정한다
-- **막는 것과 못 막는 것.** 점수 숫자 조작, 무적이나 총알 제거 같은 클라이언트 변조는 재시뮬레이션에서 걸린다. 자동 회피 봇처럼 규칙 안에서 잘하는 부정행위는 막지 못한다. 이 한계는 설계 단계에서 감수하기로 정했고, 발견하면 관리 CLI로 숨긴다
+- **막는 것과 못 막는 것.** 점수 숫자 조작, 무적이나 총알 제거 같은 클라이언트 변조는 재시뮬레이션에서 걸린다. 자동 회피 봇처럼 규칙 안에서 잘하는 부정행위는 완전히 막지 못한다. 이 한계는 설계 단계에서 감수하기로 정했다. 일정한 주기로 쉴 새 없이 방향을 바꾸는 입력은 자동으로 보류해 랭킹에서 빼고 플레이어에게 경고하며, 운영자가 리플레이를 보고 풀거나 지운다 ([설계 8.6절](docs/design.md))
 - **배포.** Docker 컨테이너 하나다. 서버가 웹 빌드 결과물도 함께 제공하고, 데이터는 SQLite 파일 하나다
 
 자세한 규칙, 검증 흐름, API는 [설계 문서](docs/design.md)에 있다.
@@ -93,7 +93,7 @@ AI 도구와 함께 만들었다. 설계, 구현, 검증은 [Claude Code](https:
 - **위조 시나리오 테스트.** 조작한 틱 수, 맞지 않고 끝난 기록, 맞은 뒤에 입력이 더 붙은 기록, 재사용한 세션, 너무 빠르거나 느린 제출이 모두 거부되는지 확인한다
 - **화면은 실제 브라우저로.** 에이전트가 빌드한 서버를 띄우고 브라우저를 조작해 화면별 스크린샷을 찍어 확인했다. 150ms짜리 전환 연출은 시간을 멈춰 가며 프레임 단위로 찍었다. 이 README의 이미지도 같은 방법으로 만들었다
 
-테스트는 234개다 (core 125, server 73, web 36). PR마다 CI가 린트, 타입 검사, 테스트, 빌드를 돌린다.
+테스트는 245개다 (core 125, server 84, web 36). PR마다 CI가 린트, 타입 검사, 테스트, 빌드를 돌린다.
 
 ### 3. 그림과 소리도 코드로 다룰 수 있게 했다
 
@@ -206,7 +206,7 @@ docker exec midnight-zone node dist/cli.js list                  # 기록 목록
 docker exec midnight-zone node dist/cli.js hide 12 15            # 기록 숨김
 docker exec midnight-zone node dist/cli.js unhide 12             # 숨김 해제
 docker exec midnight-zone node dist/cli.js hide-nickname 이름    # 닉네임 단위 일괄 숨김 (unhide-nickname으로 해제)
-docker exec midnight-zone node dist/cli.js flagged               # 금칙어에 걸리는 기존 닉네임 찾기 (숨기지는 않는다)
+docker exec midnight-zone node dist/cli.js banned-nicknames      # 금칙어에 걸리는 기존 닉네임 찾기 (숨기지는 않는다)
 ```
 
 ### 방문과 플레이 집계

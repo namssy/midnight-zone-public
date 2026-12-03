@@ -24,13 +24,15 @@ export interface SubmitRunRequest {
 export interface RunResponse {
   runId: number;
   ticks: number;
-  /** 이 기록이 현재 랭킹에서 차지하는 순위 (1부터). */
+  /** 이 기록이 현재 랭킹에서 차지하는 순위 (1부터). 보류된 기록이면 공개됐을 때의 순위다. */
   rank: number;
   /**
    * 함께 보낸 닉네임이 금칙어에 걸려 닉네임 없이 저장했다.
    * 기록은 살아 있으므로 다른 닉네임을 붙이면 된다 (PUT /api/runs/:id/nickname).
    */
   nicknameRejected?: true;
+  /** 입력 패턴이 자동 입력처럼 보여 랭킹에 올리지 않고 운영자 확인을 기다리는 기록. */
+  held: boolean;
 }
 
 export interface RankingEntry {

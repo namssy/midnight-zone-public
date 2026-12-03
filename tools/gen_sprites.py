@@ -42,6 +42,11 @@ PAL = {
     "k": (99, 66, 157, 255),     # 먹물 그늘
     "f": (255, 163, 212, 255),   # 미끼의 분홍빛
     "j": (246, 157, 70, 255),    # 부스터 분사광, 파도 그늘
+    # 해골 경고 아이콘
+    "I": (255, 242, 208, 255),   # 뼈의 밝은 상아색
+    "J": (216, 193, 155, 255),   # 뼈의 중간색
+    "K": (154, 132, 108, 255),   # 광대와 턱, 교차한 뼈의 그늘
+    "e": (103, 26, 38, 255),     # 어두운 눈빛 가장자리
     # UI
     "u": (223, 246, 255, 255),
 }
@@ -350,6 +355,34 @@ ICON_PLAY = [
 ]
 
 
+SKULL = [
+    "........oooooooo........",
+    "......ooIIIIIIIIoo......",
+    ".....oIIIIIJJIIIIIo.....",
+    "....oJIIIIIIIIIIIIJo....",
+    "...oJIIIIIIIIIIIIIIJo...",
+    "...oJIIIIIIIIIIIIIIJo...",
+    "...oKooJIIIIIIIIJooKo...",
+    "...oKooooJIIIIJooooKo...",
+    "...oJooeReoJJoeReooJo...",
+    "...oIJoooooKKoooooJIo...",
+    "....oIJoooJooJoooJIo....",
+    "....oKJJIJIooIJIJJKo....",
+    "..o..oooKJJJJJJKooo..o..",
+    ".oIo..ooIJoIIoJIoo..oIo.",
+    "oIJIooooIJoIIoJIooooIJIo",
+    ".oKJJIooKJoJJoJKooIJJKo.",
+    "..ooKJJIoKJJJJKoIJJKoo..",
+    "....ooKJJIooooIJJKoo....",
+    "......ooKJJIIJJKoo......",
+    ".....ooooJJIIJJoooo.....",
+    "..oooIJJJKooooKJJJIooo..",
+    ".oIJJJKooo....oooKJJJIo.",
+    "oIJIooo..........oooIJIo",
+    ".ooo................ooo.",
+]
+
+
 def grid(rows, swap=None):
     w = len(rows[0])
     img = Image.new("RGBA", (w, len(rows)))
@@ -590,6 +623,7 @@ def main():
     save(knob, "joy_knob.png")
     save(grid(ICON_PAUSE), "icon_pause.png")
     save(grid(ICON_PLAY), "icon_play.png")
+    save(strip([grid(SKULL), grid(SKULL, {"e": "r", "R": "t"})]), "icon_skull.png")
     icon = Image.new("RGBA", (32, 32), (10, 30, 47, 255))
     big = subs[0].resize((32, 32), Image.NEAREST)
     icon.alpha_composite(big)

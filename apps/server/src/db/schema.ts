@@ -33,6 +33,8 @@ export const runs = sqliteTable(
     /** RLE 입력의 JSON 문자열. */
     inputs: text('inputs').notNull(),
     hidden: integer('hidden', { mode: 'boolean' }).notNull().default(false),
+    /** 자동 판별(botcheck.ts)에 걸린 이유. 걸린 기록은 숨긴 채 저장된다. 운영자가 숨김을 풀어도 남겨 둔다. */
+    flag: text('flag'),
     createdAt: integer('created_at').notNull(),
   },
   (t) => [

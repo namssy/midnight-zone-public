@@ -1,12 +1,13 @@
 /**
  * 관리 CLI (설계 8.6절). 관리용 HTTP API 대신 컨테이너 안에서 실행한다.
  *
- *   list [--limit N] [--nickname NAME] [--mode MODE] [--hidden]   기록 목록 (MODE: classic, item)
+ *   list [--limit N] [--nickname NAME] [--mode MODE] [--hidden] [--flagged]
+ *                                                   기록 목록 (MODE: classic, item, --flagged: 봇 판별에 걸린 것)
  *   hide <runId...>                                 기록 숨김
  *   unhide <runId...>                               숨김 해제
  *   hide-nickname <nickname>                        닉네임 단위 일괄 숨김
  *   unhide-nickname <nickname>                      닉네임 단위 일괄 해제
- *   flagged                                         금칙어에 걸리는 닉네임과 기록 수 (숨기지는 않는다)
+ *   banned-nicknames                                금칙어에 걸리는 닉네임과 기록 수 (숨기지는 않는다)
  *   stats [--days N]                                최근 N일의 방문과 플레이 집계 (기본 14일)
  */
 import { resolve } from 'node:path';
@@ -24,6 +25,7 @@ const { values, positionals } = parseArgs({
     nickname: { type: 'string' },
     mode: { type: 'string' },
     hidden: { type: 'boolean', default: false },
+    flagged: { type: 'boolean', default: false },
     days: { type: 'string', default: '14' },
   },
 });
@@ -50,6 +52,7 @@ switch (command) {
     if (values.nickname !== undefined) filters.push(eq(runs.nickname, values.nickname));
     if (values.mode !== undefined) filters.push(eq(runs.mode, values.mode));
     if (values.hidden) filters.push(eq(runs.hidden, true));
+    if (values.flagged) filters.push(isNotNull(runs.flag));
     const rows = db
       .select()
       .from(runs)
@@ -65,6 +68,7 @@ switch (command) {
         seconds: (row.ticks / TICK_RATE).toFixed(2),
         version: row.rulesetVersion,
         hidden: row.hidden,
+        flag: row.flag ?? '',
         createdAt: new Date(row.createdAt).toISOString(),
       })),
     );
@@ -90,7 +94,7 @@ switch (command) {
     console.log(`${result.changes}건 변경`);
     break;
   }
-  case 'flagged': {
+  case 'banned-nicknames': {
     // 금칙어 목록을 넣기 전이나 고치기 전에 올라온 닉네임을 찾는다. 숨길지는 사람이 보고 정한다.
     const rows = db
       .select({ nickname: runs.nickname, runs: count(), hidden: runs.hidden })
@@ -139,6 +143,6 @@ switch (command) {
     break;
   }
   default:
-    console.log('사용법: cli <list|hide|unhide|hide-nickname|unhide-nickname|flagged|stats> [...]');
+    console.log('사용법: cli <list|hide|unhide|hide-nickname|unhide-nickname|banned-nicknames|stats> [...]');
     process.exitCode = command === undefined ? 0 : 1;
 }

@@ -16,8 +16,10 @@ import {
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { botInput } from '../../../packages/core/test/bot.ts';
 import type { RankingsResponse, RunResponse, SessionResponse } from '../src/api-types.ts';
 import { buildApp } from '../src/app.ts';
+import { detectBot } from '../src/botcheck.ts';
 import { type Db, openDb } from '../src/db/index.ts';
 import { runs, sessions } from '../src/db/schema.ts';
 import { LIMITS } from '../src/limits.ts';
@@ -278,6 +280,73 @@ describe('POST /api/runs', () => {
     const response = await app.inject({ method: 'POST', url: '/api/runs', payload });
     expect(response.statusCode).toBe(400);
     expect(response.json()).toEqual({ error: 'bad-request' });
+  });
+});
+
+/** core의 회피 봇을 3틱(20Hz)마다 한 번씩만 결정하게 돌린다. 실제로 랭킹에 올라온 봇과 같은 모양이다. */
+function botRun(seed: number): number[] {
+  const state = createGame(seed, 'classic');
+  const inputs: number[] = [];
+  let input = 0;
+  while (!state.dead && inputs.length < CONFIG.maxTicks) {
+    if (state.tick % 3 === 0) input = botInput(state);
+    inputs.push(input);
+    step(state, input);
+  }
+  return inputs;
+}
+
+describe('자동 입력 판별', () => {
+  async function submitBot(nickname?: string) {
+    let session = await newSession();
+    let inputs = botRun(session.seed);
+    // 시드에 따라 일찍 맞거나 방향을 덜 바꿔 판별 기준에 못 미칠 수 있다.
+    // 여기서는 판별에 걸린 기록을 서버가 어떻게 다루는지만 본다 (기준 자체는 botcheck.test.ts).
+    for (let i = 0; i < 100 && detectBot(encodeRle(inputs)) === null; i++) {
+      session = await newSession();
+      inputs = botRun(session.seed);
+    }
+    expect(detectBot(encodeRle(inputs))).toBe('periodic-3');
+    now += simMs(inputs.length) + 2000;
+    const response = await submit({
+      sessionId: session.sessionId,
+      inputs: encodeRle(inputs),
+      claimedTicks: inputs.length,
+      ...(nickname === undefined ? {} : { nickname }),
+    });
+    expect(response.statusCode).toBe(200);
+    return { ...(response.json() as RunResponse), sessionId: session.sessionId };
+  }
+
+  it('정상 기록은 보류하지 않는다', async () => {
+    const run = await playAndSubmit('사람');
+    expect(run.held).toBe(false);
+  });
+
+  it('주기적으로 빠르게 바뀌는 입력은 숨긴 채 저장하고 보류라고 알린다', async () => {
+    const run = await submitBot('봇계정');
+    expect(run.held).toBe(true);
+    const stored = db.select().from(runs).where(eq(runs.id, run.runId)).get();
+    expect(stored).toMatchObject({ hidden: true, flag: 'periodic-3', nickname: '봇계정' });
+    expect((await rankings()).entries).toHaveLength(0);
+  });
+
+  it('보류된 기록에도 닉네임은 붙일 수 있고, 계속 보류 상태로 알린다', async () => {
+    const run = await submitBot();
+    const response = await app.inject({
+      method: 'PUT',
+      url: `/api/runs/${run.runId}/nickname`,
+      payload: { sessionId: run.sessionId, nickname: '나중' },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({ held: true });
+    expect((await rankings()).entries).toHaveLength(0);
+  });
+
+  it('운영자가 숨김을 풀면 랭킹에 나온다', async () => {
+    const run = await submitBot('오탐');
+    db.update(runs).set({ hidden: false }).where(eq(runs.id, run.runId)).run();
+    expect((await rankings()).entries.map((e) => e.nickname)).toEqual(['오탐']);
   });
 });
 

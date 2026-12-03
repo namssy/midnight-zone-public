@@ -247,7 +247,7 @@ Fastify, zod(요청 검증), `@fastify/rate-limit`, SQLite(better-sqlite3), Driz
 
 ### 8.5 데이터 [제안]
 - `sessions`: id, seed, ruleset_version, created_at, used_at
-- `runs`: id, session_id, nickname(null 가능), ticks, ruleset_version, inputs(blob/text), hidden, created_at
+- `runs`: id, session_id, nickname(null 가능), ticks, ruleset_version, inputs(blob/text), hidden, flag(자동 판별에 걸린 이유, null 가능), created_at
 - 랭킹은 `runs`에서 규칙 버전별·닉네임별 최고 기록을 조회한다. 닉네임이 없거나 `hidden`인 기록은 뺀다. 정렬은 틱 수 내림차순, 동점이면 `created_at` 오름차순 (인덱스 설계 **[빌더]**).
 - 오래된 미사용 세션 정리 방식 **[빌더]**.
 
@@ -260,7 +260,12 @@ Fastify, zod(요청 검증), `@fastify/rate-limit`, SQLite(better-sqlite3), Driz
   - 판정의 기준은 서버다. 닉네임 붙이기는 `nickname-rejected`(422)로 거절한다. 기록과 함께 온 닉네임이 걸리면 기록은 닉네임 없이 저장하고 응답에 `nicknameRejected`를 넣는다. 정상 플레이를 닉네임 때문에 버리지 않기 위해서다. 클라이언트는 저장된 닉네임을 지우고 새로 받는다.
   - 웹도 같은 함수로 입력하는 자리에서 바로 알려 준다.
   - 목록에 있는 말만 거른다. 돌려 쓴 표현은 통과할 수 있고, 그런 기록은 지금처럼 CLI로 숨긴다. 낱말 안에 우연히 들어간 경우(예: "시발점")도 막힌다. 놓치는 쪽보다 막는 쪽을 택한다.
-  - 필터를 넣거나 고치기 전에 올라온 닉네임은 `cli flagged`로 찾는다. 자동으로 숨기지는 않는다.
+  - 필터를 넣거나 고치기 전에 올라온 닉네임은 `cli banned-nicknames`로 찾는다. 자동으로 숨기지는 않는다.
+- **[결정] 자동 입력 판별.** 검증을 통과한 기록 중 봇으로 보이는 것은 거부하지 않고 `hidden`인 채로 저장하고, 걸린 이유를 `runs.flag`에 남긴다 (`apps/server/src/botcheck.ts`). 응답의 `held: true`를 받으면 게임오버 화면이 경고 팝업을 띄우고 "보류된 기록"이라고 알린다. 운영자는 `cli list --flagged`로 찾아 리플레이를 보고, 정상이면 `unhide`로 공개한다.
+  - 계기: 랭킹 1, 2위가 3틱(20Hz)마다 방향을 정하는 봇이었다. 처음과 마지막을 뺀 입력 구간 길이가 모두 3의 배수였고, 초당 11~12번 방향을 바꿨다. 사람 기록은 3의 배수 비율이 26~51%, 방향 전환은 초당 2~8번이었다.
+  - 기준: 처음과 마지막을 뺀 구간이 60개 이상이고, 초당 입력 변경이 9번 이상이고, 구간의 95% 이상이 한 주기 k(2~10틱)의 배수다.
+  - 주기만 보지 않는 이유: 입력은 프레임마다 읽으므로 30fps 기기(저전력 모드 등)에서는 사람의 입력도 모두 2의 배수가 된다. 방향 전환 빈도를 함께 봐서 이런 기기의 사람을 거르지 않는다. 그래도 남는 오탐은 보류이므로 기록을 잃지 않는다.
+  - 한계: 타이밍에 무작위를 섞는 봇, 시드로 미리 계산한 입력을 사람처럼 흩뜨려 낸 제출은 빠져나간다. 위의 비목표(2절)는 그대로다.
 
 ### 8.7 방문과 플레이 집계 [결정]
 
