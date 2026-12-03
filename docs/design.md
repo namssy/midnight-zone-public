@@ -247,7 +247,7 @@ Fastify, zod(요청 검증), `@fastify/rate-limit`, SQLite(better-sqlite3), Driz
 
 ### 8.5 데이터 [제안]
 - `sessions`: id, seed, ruleset_version, created_at, used_at
-- `runs`: id, session_id, nickname(null 가능), ticks, ruleset_version, inputs(blob/text), hidden, created_at
+- `runs`: id, session_id, nickname(null 가능), ticks, ruleset_version, inputs(blob/text), hidden, flag(자동 판별에 걸린 이유, null 가능), created_at
 - 랭킹은 `runs`에서 규칙 버전별·닉네임별 최고 기록을 조회한다. 닉네임이 없거나 `hidden`인 기록은 뺀다. 정렬은 틱 수 내림차순, 동점이면 `created_at` 오름차순 (인덱스 설계 **[빌더]**).
 - 오래된 미사용 세션 정리 방식 **[빌더]**.
 
@@ -256,6 +256,11 @@ Fastify, zod(요청 검증), `@fastify/rate-limit`, SQLite(better-sqlite3), Driz
 - `runs`에 `hidden` 플래그를 두고, 랭킹·리플레이 조회에서 제외한다.
 - 관리용 HTTP API는 만들지 않는다 (인증을 따로 만들 필요가 없도록). 대신 컨테이너 안에서 실행하는 **관리 CLI**를 둔다: 기록 목록 조회, 숨김/해제, 닉네임 단위 일괄 숨김.
 - 금칙어 필터는 첫 버전에서 넣지 않는다 (사후 숨김으로 대응).
+- **[결정] 자동 입력 판별.** 검증을 통과한 기록 중 봇으로 보이는 것은 거부하지 않고 `hidden`인 채로 저장하고, 걸린 이유를 `runs.flag`에 남긴다 (`apps/server/src/botcheck.ts`). 응답의 `held: true`를 받으면 게임오버 화면이 경고 팝업을 띄우고 "보류된 기록"이라고 알린다. 운영자는 `cli list --flagged`로 찾아 리플레이를 보고, 정상이면 `unhide`로 공개한다.
+  - 계기: 랭킹 1, 2위가 3틱(20Hz)마다 방향을 정하는 봇이었다. 처음과 마지막을 뺀 입력 구간 길이가 모두 3의 배수였고, 초당 11~12번 방향을 바꿨다. 사람 기록은 3의 배수 비율이 26~51%, 방향 전환은 초당 2~8번이었다.
+  - 기준: 처음과 마지막을 뺀 구간이 60개 이상이고, 초당 입력 변경이 9번 이상이고, 구간의 95% 이상이 한 주기 k(2~10틱)의 배수다.
+  - 주기만 보지 않는 이유: 입력은 프레임마다 읽으므로 30fps 기기(저전력 모드 등)에서는 사람의 입력도 모두 2의 배수가 된다. 방향 전환 빈도를 함께 봐서 이런 기기의 사람을 거르지 않는다. 그래도 남는 오탐은 보류이므로 기록을 잃지 않는다.
+  - 한계: 타이밍에 무작위를 섞는 봇, 시드로 미리 계산한 입력을 사람처럼 흩뜨려 낸 제출은 빠져나간다. 위의 비목표(2절)는 그대로다.
 
 ### 8.7 방문과 플레이 집계 [결정]
 

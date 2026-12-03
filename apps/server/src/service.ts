@@ -16,6 +16,7 @@ import type {
   RunResponse,
   SessionResponse,
 } from './api-types.ts';
+import { detectBot } from './botcheck.ts';
 import type { Db } from './db/index.ts';
 import { runs, sessions } from './db/schema.ts';
 import { LIMITS } from './limits.ts';
@@ -33,6 +34,11 @@ export class ServiceError extends Error {
 function modeOf(value: string): GameMode {
   if (!isGameMode(value)) throw new ServiceError('version-mismatch', 409);
   return value;
+}
+
+/** 자동 판별에 걸려 아직 숨겨져 있는 기록. 운영자가 숨김을 풀면 더는 보류가 아니다. */
+function isHeld(run: { hidden: boolean; flag: string | null }): boolean {
+  return run.hidden && run.flag !== null;
 }
 
 export interface SubmitInput {
@@ -97,6 +103,9 @@ export class GameService {
       throw new ServiceError('replay-invalid', 422);
     }
 
+    // 검증은 통과했지만 자동 입력으로 보이면 숨긴 채 저장한다. 운영자가 리플레이를 보고 풀어 준다.
+    const flag = detectBot(input.inputs);
+
     // 세션 사용 처리와 기록 저장을 한 트랜잭션으로 묶는다.
     // 같은 세션을 동시에 제출해도 하나만 통과한다.
     const runId = this.db.transaction((tx) => {
@@ -115,13 +124,21 @@ export class GameService {
           mode,
           rulesetVersion: session.rulesetVersion,
           inputs: JSON.stringify(input.inputs),
+          hidden: flag !== null,
+          flag,
           createdAt: now,
         })
         .run();
       return Number(inserted.lastInsertRowid);
     });
 
-    return { runId, ticks: result.ticks, rank: this.rankOf(mode, result.ticks, now, input.nickname), mode };
+    return {
+      runId,
+      ticks: result.ticks,
+      rank: this.rankOf(mode, result.ticks, now, input.nickname),
+      held: flag !== null,
+      mode,
+    };
   }
 
   /** 닉네임 없는 기록에 한 번만 닉네임을 붙인다. sessionId가 소유 증명이다. */
@@ -140,6 +157,7 @@ export class GameService {
       runId,
       ticks: run.ticks,
       rank: this.rankOf(modeOf(run.mode), run.ticks, run.createdAt, nickname),
+      held: isHeld(run),
     };
   }
 
