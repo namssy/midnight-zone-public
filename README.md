@@ -1,20 +1,28 @@
 # Midnight Zone (심연)
 
-사방에서 몰려오는 심해 생물을 피해 오래 버티는 웹 게임. 작은 잠수정을 8방향으로 움직이고, 한 번 닿으면 끝난다. 점수는 버틴 시간이다.
+[![CI](https://github.com/namssy/midnight-zone/actions/workflows/ci.yml/badge.svg)](https://github.com/namssy/midnight-zone/actions/workflows/ci.yml)
+
+[![Midnight Zone 심연: 어두운 심해에서 발광 플랑크톤과 성게에 둘러싸인 작은 잠수정](apps/web/public/og.png)](https://midnight.namssy.com)
+
+사방에서 몰려오는 심해 생물을 피해 오래 버티는 웹 게임이다. 작은 잠수정을 8방향으로 움직이고, 한 번 닿으면 끝난다. 점수는 버틴 시간이다.
+
+**▶ 지금 플레이: https://midnight.namssy.com** (설치 없이 PC와 모바일 브라우저에서 바로 된다)
 
 고전 탄막 회피 게임의 장르와 핵심 규칙만 따르는 오리지널 게임이다. 이름과 그래픽은 새로 만들었다.
 
-> **현재 상태: 플레이 가능.** 플레이, 기록 제출과 서버 검증, 랭킹, 리플레이, 일시정지, 모바일 조이스틱, 배경음악이 동작하고 Docker로 배포할 수 있다. 실제 휴대폰에서의 확인이 남아 있다 (아래 "남은 일").
+| 플레이 | 타이틀 |
+|---|---|
+| ![플레이 화면: 잠수정이 플랑크톤과 성게를 피하다가 맞는 장면](docs/images/play.gif) | ![타이틀 화면](docs/images/title.png) |
+| **게임 오버** | **랭킹** |
+| ![게임 오버 화면: 버틴 시간과 현재 순위](docs/images/gameover.png) | ![랭킹 화면: 순위, 닉네임, 버틴 시간](docs/images/ranking.png) |
 
-## 특징
+## 무엇을 만들었나
 
-- 브라우저에서 바로 플레이. PC는 방향키나 WASD, 모바일은 화면 아래 가운데에 고정된 가상 조이스틱
-- 공개 온라인 랭킹. 서버가 리플레이를 다시 돌려 검증하므로 점수 숫자를 조작해 올릴 수 없다
-- 랭킹에 오른 기록은 누구나 다시 볼 수 있다
-- 일시정지 지원 (시간과 횟수에 상한이 있고, 넘기면 그 판은 기록을 올릴 수 없다)
-- 레트로 칩튠 풍 배경음악. 잔잔한 곡으로 시작해 판이 60초를 넘기면 빠른 곡으로 넘어간다. 음악만 따로 끌 수 있다
-
-## 조작
+- **브라우저에서 바로 플레이.** PC는 방향키나 WASD, 모바일은 화면 아래 가운데에 고정된 가상 조이스틱
+- **조작할 수 없는 공개 랭킹.** 점수 숫자를 받지 않는다. 서버가 발급한 시드와 입력 기록을 받아 같은 게임 로직으로 다시 돌려 보고, 그 결과만 기록한다
+- **모든 기록의 리플레이.** 랭킹에 오른 판은 누구나 다시 볼 수 있다. 검증에 쓰는 입력 기록이 곧 리플레이다
+- **일시정지.** 시간과 횟수에 상한이 있고, 넘기면 그 판은 기록을 올릴 수 없다. 멈춘 동안에는 화면을 가려 탄의 배치를 보며 길을 계획하지 못하게 한다
+- **도트 그래픽과 칩튠 배경음악.** 잔잔한 곡으로 시작해 판이 60초를 넘기면 빠른 곡으로 넘어간다
 
 | 동작 | PC | 모바일 |
 |---|---|---|
@@ -24,24 +32,89 @@
 | 배경음악 끄기, 켜기 | M | 타이틀과 일시정지 화면의 버튼 |
 | 랭킹, 리플레이에서 나가기 | Esc | 화면의 버튼 |
 
-## 문서와 디자인
+## 어떻게 동작하나
 
-| 자료 | 위치 |
-|---|---|
-| 설계 문서 (규칙, 구조, 검증 흐름, API) | [`docs/design.md`](docs/design.md) |
-| 화면 디자인 9장 (타이틀, 플레이, 일시정지, 게임오버, 랭킹, 리플레이, 스프라이트, 모바일, 잠수정 회전과 소리) | [디자인 캔버스](https://claude.ai/artifact/Lhs3LLrTRLSGMkskCfEQ7p) (공개 링크, 누구나 열 수 있다) |
+게임 로직을 그리기와 완전히 분리해 `packages/core`에 두었다. 같은 시드와 입력이면 브라우저에서든 서버에서든 결과가 비트 단위로 같다. 이 성질 하나로 위조 방지와 리플레이가 함께 해결된다.
 
-## 기술 구성
+```mermaid
+sequenceDiagram
+    participant W as 브라우저 (apps/web)
+    participant S as 서버 (apps/server)
+    W->>S: 판을 시작할 때 세션 요청
+    S-->>W: sessionId, seed, 규칙 버전
+    Note over W: core로 시뮬레이션하며 틱마다 입력을 기록
+    W->>S: 피격 즉시 제출: sessionId, 입력 기록, 틱 수
+    Note over S: 같은 core로 seed와 입력을 다시 시뮬레이션
+    Note over S: 마지막 입력 틱에서 정확히 맞았는가<br/>실제로 흐른 시간이 플레이 시간과 맞는가
+    S-->>W: 통과하면 기록 저장, 현재 순위
+```
 
 pnpm 워크스페이스 모노레포다.
 
 ```
 packages/core   순수 TypeScript 게임 시뮬레이션. 같은 시드와 입력이면 어디서나 같은 결과
 apps/web        Phaser 4 + Vite. core 상태를 그리고 입력을 모은다
-apps/server     Fastify + SQLite(Drizzle). 세션 발급, 리플레이 검증, 랭킹 API
+apps/server     Fastify + SQLite(Drizzle) + zod. 세션 발급, 리플레이 검증, 랭킹 API
 ```
 
-배포는 Docker 컨테이너 하나로 한다. 서버가 웹 빌드 결과물도 함께 제공한다.
+- **결정론을 지키는 규칙.** core 안에서는 `Math.random`, `Date`, 삼각함수와 초월함수를 쓰지 않는다 (JavaScript 엔진마다 결과가 다를 수 있다). 사칙연산과 `Math.sqrt`, 정수 난수만 쓰고, 난수 라이브러리는 버전을 고정한다
+- **막는 것과 못 막는 것.** 점수 숫자 조작, 무적이나 총알 제거 같은 클라이언트 변조는 재시뮬레이션에서 걸린다. 자동 회피 봇처럼 규칙 안에서 잘하는 부정행위는 막지 못한다. 이 한계는 설계 단계에서 감수하기로 정했고, 발견하면 관리 CLI로 숨긴다
+- **배포.** Docker 컨테이너 하나다. 서버가 웹 빌드 결과물도 함께 제공하고, 데이터는 SQLite 파일 하나다
+
+자세한 규칙, 검증 흐름, API는 [설계 문서](docs/design.md)에 있다.
+
+## 어떻게 만들었나
+
+AI 코딩 에이전트([Claude Code](https://claude.com/claude-code))와 함께 만들었다. 사람이 방향과 제약을 정하고, 에이전트가 설계안을 내고 구현하고 검증했다. 코드를 받아 적게 하는 대신 **결정을 누가 했는지 남기고, 결과를 눈으로 확인할 수 있게 만드는 데** 신경을 썼다.
+
+### 1. 설계 문서를 먼저 쓰고, 구현 전에 두 번 검토했다
+
+[설계 문서](docs/design.md)의 모든 항목에는 누가 정했는지가 붙어 있다.
+
+| 표기 | 뜻 | 예 |
+|---|---|---|
+| **[결정]** | 사람이 직접 정한 것 | 리플레이 검증 방식, Phaser 4, 직접 운영하는 서버에 배포, 봇류 부정행위는 감수 |
+| **[제안]** | 설계 단계에서 에이전트가 정한 것 (사람이 검토) | Fastify + SQLite, 입력 기록의 압축 형식, 난이도 곡선 |
+| **[빌더]** | 구현하면서 판단해도 되는 것 | 세션 만료 시간, 네트워크 오차 허용폭 |
+
+검토 단계에서 코드를 쓰기 전에 걸러 낸 문제들이 있다 (설계 문서 12절).
+
+- 닉네임을 입력하는 시간이 "실제 경과 시간" 상한에 걸려 **정상 기록이 탈락**할 수 있었다 → 맞는 즉시 제출하고 닉네임은 나중에 붙이는 흐름으로 바꿨다
+- 일시정지와 재개를 반복하면 재개 카운트다운 동안 멈춘 화면을 계속 볼 수 있었다 → 카운트다운을 허용량에 넣고 횟수 상한을 추가했다
+- 탄이 전부 정조준이면 계속 움직이기만 해도 피해졌다 → 조준 오차를 넣었다
+
+### 2. 사람이 일일이 확인하지 않아도 되도록 검증 수단을 함께 만들었다
+
+- **골든 리플레이.** 고정된 시드와 입력의 결과(틱 수, 최종 상태 해시)를 저장해 두고, 규칙이 의도치 않게 바뀌면 테스트가 깨지게 했다
+- **브라우저 간 결정론 확인.** 같은 리플레이를 Node, Chromium, Firefox, WebKit에서 돌려 결과가 같은지 비교하는 스크립트 (`pnpm --filter @game/core determinism`)
+- **봇으로 난이도 측정.** 가만히 있기, 빙빙 돌기, 회피 봇의 생존 시간 분포를 뽑아 난이도 수치를 잡았다 (`pnpm --filter @game/core balance`)
+- **위조 시나리오 테스트.** 조작한 틱 수, 맞지 않고 끝난 기록, 맞은 뒤에 입력이 더 붙은 기록, 재사용한 세션, 너무 빠르거나 느린 제출이 모두 거부되는지 확인한다
+- **화면은 실제 브라우저로.** 에이전트가 빌드한 서버를 띄우고 브라우저를 조작해 화면별 스크린샷을 찍어 확인했다. 150ms짜리 전환 연출은 시간을 멈춰 가며 프레임 단위로 찍었다. 이 README의 이미지도 같은 방법으로 만들었다
+
+테스트는 105개다 (core 21, server 50, web 34). PR마다 CI가 린트, 타입 검사, 테스트, 빌드를 돌린다.
+
+### 3. 그림과 소리도 코드로 다룰 수 있게 했다
+
+- **스프라이트**는 그림 파일을 직접 그리지 않고 Python 스크립트 안의 문자 그림과 팔레트로 만든다 ([`tools/gen_sprites.py`](tools/gen_sprites.py)). 고치려면 글자를 바꾸고 다시 실행한다
+- **잠수정의 방향 전환**은 50프레임이 필요한데, 측면과 정면 그림 몇 장을 돌려서 만들고 뭉개지는 대각선 프레임만 스크립트에서 보정한다 ([`tools/gen_sub_poses.py`](tools/gen_sub_poses.py))
+- **링크 미리보기 이미지와 아이콘**도 게임 스프라이트와 글꼴로 조합해 만든다 ([`tools/gen_og.py`](tools/gen_og.py))
+- **배경음악**은 Suno AI로 만든 곡이다. 받은 파일의 코덱(Opus)이 iOS Safari에서 재생되지 않을 수 있어 AAC로 다시 인코딩했다
+- **글꼴**은 한글 도트 글꼴 Galmuri11이다
+
+### 4. 올린 뒤의 일까지 했다
+
+플레이가 되는 것에서 멈추지 않고, 공개된 서비스로서 빠진 것을 점검해 채웠다.
+
+| 항목 | 한 일 |
+|---|---|
+| 전송 크기 | JS 번들이 압축 없이 1.42MB로 내려가고 있었다. brotli로 349KB (-76%) |
+| 캐시 | 이름에 해시가 든 파일에 1년 캐시. 음악(약 4MB)을 방문할 때마다 다시 확인하지 않는다 |
+| 보안 | CSP 등 보안 헤더, 레이트리밋, 프록시 뒤에서도 실제 접속 IP 기준으로 제한 |
+| 공유 | 오픈 그래프 메타 태그와 미리보기 이미지, 웹 앱 매니페스트, 파비콘 |
+| 접근성 | 버튼과 입력란의 이름, 상태와 오류 알림, 키보드 포커스 표시, 움직임 줄이기 설정 존중 |
+| 배포 | `main`에 머지하면 CI 통과 후 self-hosted 러너가 빌드해 배포하고 healthy가 될 때까지 기다린다 |
+
+공개 저장소에 self-hosted 러너를 붙이는 일은 위험하다. 배포 워크플로가 항상 `main`에 있는 파일로만 돌게 하고, 포크에서 온 PR의 워크플로는 승인해야 돌도록 막았다 (아래 "자동 배포").
 
 ## 실행
 
@@ -58,7 +131,8 @@ pnpm build
 
 `pnpm dev`는 API 서버(3000번 포트)와 Vite 개발 서버를 함께 띄운다. 브라우저에서는 Vite가 알려 주는 주소를 연다. 개발용 DB는 `apps/server/data/game.db`에 생긴다.
 
-### 서버 환경 변수
+<details>
+<summary>서버 환경 변수</summary>
 
 | 이름 | 기본값 | 내용 |
 |---|---|---|
@@ -68,7 +142,10 @@ pnpm build
 | `PUBLIC_URL` | 요청의 Host | 사이트의 공개 주소 (`https://example.com`). 링크 미리보기 메타 태그(`og:url`, `og:image`)의 절대 주소에 쓴다. 비우면 요청의 프로토콜과 Host로 만든다 |
 | `TRUST_PROXY` | 꺼짐 | 앞에 있는 리버스 프록시의 단계 수 (`1` 등). 그 단계까지만 `X-Forwarded-For`를 믿는다. 프록시 없이 직접 노출할 때는 켜지 않는다 |
 
-### 결정론 확인과 난이도 측정
+</details>
+
+<details>
+<summary>결정론 확인과 난이도 측정</summary>
 
 ```sh
 # 처음 한 번: 브라우저 세 개를 내려받는다
@@ -79,6 +156,8 @@ pnpm --filter @game/core balance       # 전략별(가만히, 빙빙 돌기, 회
 ```
 
 게임 규칙이나 수치(`packages/core/src/config.ts`)를 바꾸면 이전 리플레이가 재현되지 않는다. `RULESET_VERSION`을 올리고 `UPDATE_GOLDEN=1 pnpm --filter @game/core test`로 골든 리플레이를 다시 만든다. 랭킹은 규칙 버전별로 나뉜다.
+
+</details>
 
 ## 배포
 
@@ -124,21 +203,29 @@ docker exec midnight-zone node dist/cli.js unhide 12             # 숨김 해제
 docker exec midnight-zone node dist/cli.js hide-nickname 이름    # 닉네임 단위 일괄 숨김 (unhide-nickname으로 해제)
 ```
 
-## 그 밖의 폴더
+## 저장소 구성
 
 ```
+packages/core/         게임 시뮬레이션, 골든 리플레이, 결정론 확인과 난이도 측정 스크립트
+apps/web/              클라이언트
+apps/server/           API 서버와 관리 CLI
 docs/design.md         설계 문서
+docs/images/           이 README의 이미지
 Dockerfile, compose.yml  배포용 이미지와 실행 설정
+.github/workflows/     CI와 자동 배포
 assets/sprites/        도트 스프라이트 (PNG)
 assets/fonts/          한글 도트 글꼴 Galmuri11
 assets/music/          배경음악 (Suno AI 생성)
-tools/deploy.sh        배포 스크립트
+tools/deploy.sh        수동 배포 스크립트
 tools/gen_sprites.py   스프라이트 생성 스크립트
 tools/gen_sub_poses.py 잠수정 자세 시트(sub_poses.png) 생성 스크립트
 tools/gen_og.py        링크 미리보기 이미지(og.png), 홈 화면 아이콘, favicon.ico 생성 스크립트
 ```
 
-### 스프라이트
+화면 디자인 시안 9장은 [디자인 캔버스](https://claude.ai/artifact/Lhs3LLrTRLSGMkskCfEQ7p)에 있다 (공개 링크).
+
+<details>
+<summary>스프라이트 목록</summary>
 
 애니메이션은 프레임을 가로로 이어 붙인 스트립이다.
 
@@ -157,18 +244,17 @@ tools/gen_og.py        링크 미리보기 이미지(og.png), 홈 화면 아이�
 | `icon_pause.png`, `icon_play.png` | HUD 버튼, 계속하기와 리플레이 표시 아이콘 | 12×12 |
 | `app_icon.png` | 앱 아이콘 | 32×32 |
 
-### 스프라이트 다시 만들기
-
-`tools/gen_sprites.py` 안의 문자 그림이나 팔레트를 고치고 실행한다.
+`tools/gen_sprites.py` 안의 문자 그림이나 팔레트를 고치고 실행하면 `assets/sprites/`에 덮어쓴다.
 
 ```sh
 pip install pillow
 python3 tools/gen_sprites.py
 ```
 
-결과는 `assets/sprites/`에 덮어쓴다.
+</details>
 
-## 색
+<details>
+<summary>색과 글꼴</summary>
 
 | 용도 | 값 |
 |---|---|
@@ -182,6 +268,8 @@ python3 tools/gen_sprites.py
 | 성게 | `#ff5a4d` |
 
 글꼴은 Galmuri11(SIL Open Font License 1.1, [`assets/fonts/Galmuri-LICENSE.txt`](assets/fonts/Galmuri-LICENSE.txt))이고 크기는 12의 배수만 쓴다. 게임 영역 너비가 840px 미만이면 12px, 그 이상이면 24px을 기준 크기로 삼는다 (`apps/web/src/style.css`).
+
+</details>
 
 ## 남은 일
 
