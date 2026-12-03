@@ -61,4 +61,3 @@ jobs:
           echo "container is $status after 60s"
           docker logs --tail 50 midnight-zone
           exit 1
-
