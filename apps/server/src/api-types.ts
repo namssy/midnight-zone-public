@@ -24,8 +24,10 @@ export interface SubmitRunRequest {
 export interface RunResponse {
   runId: number;
   ticks: number;
-  /** 이 기록이 현재 랭킹에서 차지하는 순위 (1부터). */
+  /** 이 기록이 현재 랭킹에서 차지하는 순위 (1부터). 보류된 기록이면 공개됐을 때의 순위다. */
   rank: number;
+  /** 입력 패턴이 자동 입력처럼 보여 랭킹에 올리지 않고 운영자 확인을 기다리는 기록. */
+  held: boolean;
 }
 
 export interface RankingEntry {

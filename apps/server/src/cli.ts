@@ -1,7 +1,8 @@
 /**
  * 관리 CLI (설계 8.6절). 관리용 HTTP API 대신 컨테이너 안에서 실행한다.
  *
- *   list [--limit N] [--nickname NAME] [--mode MODE] [--hidden]   기록 목록 (MODE: classic, item)
+ *   list [--limit N] [--nickname NAME] [--mode MODE] [--hidden] [--flagged]
+ *                                                   기록 목록 (MODE: classic, item, --flagged: 봇 판별에 걸린 것)
  *   hide <runId...>                                 기록 숨김
  *   unhide <runId...>                               숨김 해제
  *   hide-nickname <nickname>                        닉네임 단위 일괄 숨김
@@ -11,7 +12,7 @@
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { TICK_RATE } from '@game/core';
-import { and, desc, eq, inArray, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, type SQL } from 'drizzle-orm';
 import { openDb } from './db/index.ts';
 import { runs } from './db/schema.ts';
 import { Stats } from './stats.ts';
@@ -23,6 +24,7 @@ const { values, positionals } = parseArgs({
     nickname: { type: 'string' },
     mode: { type: 'string' },
     hidden: { type: 'boolean', default: false },
+    flagged: { type: 'boolean', default: false },
     days: { type: 'string', default: '14' },
   },
 });
@@ -49,6 +51,7 @@ switch (command) {
     if (values.nickname !== undefined) filters.push(eq(runs.nickname, values.nickname));
     if (values.mode !== undefined) filters.push(eq(runs.mode, values.mode));
     if (values.hidden) filters.push(eq(runs.hidden, true));
+    if (values.flagged) filters.push(isNotNull(runs.flag));
     const rows = db
       .select()
       .from(runs)
@@ -64,6 +67,7 @@ switch (command) {
         seconds: (row.ticks / TICK_RATE).toFixed(2),
         version: row.rulesetVersion,
         hidden: row.hidden,
+        flag: row.flag ?? '',
         createdAt: new Date(row.createdAt).toISOString(),
       })),
     );

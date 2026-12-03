@@ -270,6 +270,106 @@ body.touch #hud-button {
   border: none;
   box-shadow: none;
 }
+/* 게임오버 위에 띄우는 경고 팝업. 게임 영역 밖(body)에 붙여 화면 전체를 어둡게 덮고 가운데에 패널을 놓는다.
+   게임 영역의 글자 단위를 물려받지 못하므로 화면 크기로 직접 정한다. */
+.modal {
+  --fs: 12px;
+  --px: 2px;
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  /* body가 터치 스크롤을 막아 두었다. 아주 낮은 화면에서는 팝업을 넘겨 볼 수 있게 한다. */
+  touch-action: pan-y;
+  background: rgba(20, 2, 6, 0.88);
+}
+@media (min-width: 840px) and (min-height: 780px) {
+  .modal {
+    --fs: 24px;
+    --px: 4px;
+  }
+}
+.modal .panel {
+  max-height: none;
+  margin: auto;
+}
+/* 자동 입력 경고: 빨간 테두리를 두 겹으로 두르고, 뜰 때 한 번 흔든다. */
+.panel.alarm {
+  max-width: min(100%, calc(var(--fs) * 30));
+  border-color: var(--danger);
+  background: #1a0b12;
+  box-shadow:
+    0 0 0 var(--px) #5c0f17,
+    0 0 0 calc(var(--px) * 2) var(--danger),
+    calc(var(--px) * 3) calc(var(--px) * 3) 0 calc(var(--px) * 2) rgba(0, 0, 0, 0.6);
+  /* 긴 안내문이 낱말 중간에서 끊기지 않게 한다. */
+  word-break: keep-all;
+  animation: alarm-shake 0.4s steps(2) 1;
+}
+.panel.alarm:focus {
+  outline: none;
+}
+.panel.alarm h2 {
+  color: var(--danger);
+  letter-spacing: 0.04em;
+  text-shadow: calc(var(--px) * 1.5) calc(var(--px) * 1.5) 0 #000;
+}
+.panel.alarm .verdict {
+  padding: calc(var(--fs) * 0.5) calc(var(--fs) * 0.75);
+  border: var(--px) solid var(--danger);
+  background: #3a0a12;
+  color: #ffd6d0;
+  font-weight: 700;
+}
+/* 해골 도트: 두 프레임 스트립(눈빛 어두움, 밝음)을 번갈아 보여 깜빡이게 한다. */
+.skull {
+  display: block;
+  width: calc(var(--fs) * 6);
+  height: calc(var(--fs) * 6);
+  background: url("../../../assets/sprites/icon_skull.png") 0 0 / 200% 100% no-repeat;
+  image-rendering: pixelated;
+  animation: skull-eyes 0.9s steps(1) infinite;
+}
+.panel button.danger {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: #1a0b12;
+  font-weight: 700;
+}
+@keyframes skull-eyes {
+  0% {
+    background-position: 0 0;
+  }
+  50% {
+    background-position: 100% 0;
+  }
+}
+@keyframes alarm-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(calc(var(--px) * -3));
+  }
+  75% {
+    transform: translateX(calc(var(--px) * 3));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel.alarm {
+    animation: none;
+  }
+  /* 깜빡이지 않고 눈빛이 켜진 프레임에 멈춘다. */
+  .skull {
+    animation: none;
+    background-position: 100% 0;
+  }
+}
 .panel.bare {
   border: none;
   background: none;
