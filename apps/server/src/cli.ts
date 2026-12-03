@@ -6,6 +6,7 @@
  *   unhide <runId...>                               숨김 해제
  *   hide-nickname <nickname>                        닉네임 단위 일괄 숨김
  *   unhide-nickname <nickname>                      닉네임 단위 일괄 해제
+ *   stats [--days N]                                최근 N일의 방문과 플레이 집계 (기본 14일)
  */
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -13,6 +14,7 @@ import { TICK_RATE } from '@game/core';
 import { and, desc, eq, inArray, type SQL } from 'drizzle-orm';
 import { openDb } from './db/index.ts';
 import { runs } from './db/schema.ts';
+import { Stats } from './stats.ts';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -20,6 +22,7 @@ const { values, positionals } = parseArgs({
     limit: { type: 'string', default: '50' },
     nickname: { type: 'string' },
     hidden: { type: 'boolean', default: false },
+    days: { type: 'string', default: '14' },
   },
 });
 const [command, ...args] = positionals;
@@ -83,7 +86,40 @@ switch (command) {
     console.log(`${result.changes}건 변경`);
     break;
   }
+  case 'stats': {
+    const days = Number(values.days);
+    if (!Number.isInteger(days) || days <= 0) throw new Error('--days는 양의 정수로 주세요.');
+    const report = new Stats(db, Date.now, process.env.STATS_TIMEZONE || undefined).report(days);
+    if (report.days.length === 0) {
+      console.log('아직 집계된 기록이 없습니다.');
+      break;
+    }
+    const percent = (part: number, whole: number): string =>
+      whole === 0 ? '-' : `${Math.round((part / whole) * 100)}%`;
+    console.table(
+      report.days.map((d) => ({
+        날짜: d.day,
+        방문: d.visits,
+        방문자: d.visitors,
+        플레이한_사람: d.players,
+        시작한_판: d.sessions,
+        끝낸_판: d.runs,
+        완주율: percent(d.runs, d.sessions),
+        '1인당_판': d.players === 0 ? '-' : (d.sessions / d.players).toFixed(1),
+        '1인_최다': d.maxSessionsPerPlayer,
+        닉네임_등록: d.nicknames,
+        모바일: percent(d.mobileVisitors, d.mobileVisitors + d.desktopVisitors),
+        거부된_기록: d.runsRejected,
+        봇: d.botVisits,
+      })),
+    );
+    console.log('유입 경로 (방문 수)');
+    console.table(Object.fromEntries(report.sources.map((s) => [s.value, s.count])));
+    console.log('접속 주소 (방문 수)');
+    console.table(Object.fromEntries(report.hosts.map((h) => [h.value, h.count])));
+    break;
+  }
   default:
-    console.log('사용법: cli <list|hide|unhide|hide-nickname|unhide-nickname> [...]');
+    console.log('사용법: cli <list|hide|unhide|hide-nickname|unhide-nickname|stats> [...]');
     process.exitCode = command === undefined ? 0 : 1;
 }

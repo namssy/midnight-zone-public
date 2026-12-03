@@ -10,6 +10,7 @@ import { z } from 'zod';
 import type { ApiError, RankingsResponse } from './api-types.ts';
 import type { Db } from './db/index.ts';
 import { GameService, ServiceError } from './service.ts';
+import { Stats, type StatsEvent } from './stats.ts';
 
 export interface AppOptions {
   db: Db;
@@ -26,6 +27,8 @@ export interface AppOptions {
    * 단계 수만큼만 X-Forwarded-For를 믿으므로, 클라이언트가 헤더에 넣어 보낸 가짜 IP는 무시된다.
    */
   trustProxyHops?: number;
+  /** 집계에서 하루의 경계를 정하는 시간대. 기본은 Asia/Seoul. */
+  statsTimeZone?: string | undefined;
   /** 테스트에서는 끈다. */
   rateLimit?: boolean;
   logger?: boolean;
@@ -111,6 +114,20 @@ p{color:#7fa3b8}a{color:#ffe27a}
 </html>
 `;
 
+/** 집계할 요청이면 그 종류. 페이지 열기, 판 시작, 기록 제출(통과와 거부), 닉네임 등록만 센다. */
+function statsEventOf(method: string, route: string | undefined, status: number): StatsEvent | undefined {
+  const ok = status >= 200 && status < 300;
+  if (method === 'GET' && (route === '/' || route === '/index.html')) return ok ? 'visit' : undefined;
+  if (method === 'POST' && route === '/api/sessions') return ok ? 'session' : undefined;
+  if (method === 'POST' && route === '/api/runs') {
+    if (ok) return 'run';
+    // 형식이 틀린 요청과 레이트리밋은 "거부된 기록"이 아니다.
+    return status === 400 || status === 429 ? undefined : 'run_rejected';
+  }
+  if (method === 'PUT' && route === '/api/runs/:id/nickname') return ok ? 'nickname' : undefined;
+  return undefined;
+}
+
 const runIdParamsSchema = z.object({ id: z.coerce.number().int().positive() });
 
 export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
@@ -122,6 +139,23 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     bodyLimit: 1024 * 1024,
   });
   const service = new GameService(options.db, options.now);
+  const stats = new Stats(options.db, options.now, options.statsTimeZone);
+
+  // 쿠키 없는 집계 (stats.ts). 응답이 나간 뒤에 세고, 실패해도 요청에는 영향을 주지 않는다.
+  app.addHook('onResponse', async (request, reply) => {
+    const event = statsEventOf(request.method, request.routeOptions.url, reply.statusCode);
+    if (event === undefined) return;
+    try {
+      stats.record(event, {
+        ip: request.ip,
+        userAgent: request.headers['user-agent'],
+        host: request.host,
+        referer: request.headers.referer,
+      });
+    } catch (error) {
+      request.log.warn(error, 'stats');
+    }
+  });
 
   // 텍스트 응답(HTML, JS, CSS, JSON)을 압축해 보낸다. 음악과 이미지는 이미 압축된 형식이라 건너뛴다.
   // 요청마다 새로 압축하므로 brotli는 속도 위주의 낮은 단계를 쓴다 (기본값 11은 큰 JS 번들에 너무 느리다).
@@ -212,11 +246,13 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   });
 
   app.decorate('service', service);
+  app.decorate('stats', stats);
   return app;
 }
 
 declare module 'fastify' {
   interface FastifyInstance {
     service: GameService;
+    stats: Stats;
   }
 }

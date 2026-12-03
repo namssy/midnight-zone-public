@@ -114,6 +114,7 @@ AI 도구와 함께 만들었다. 설계, 구현, 검증은 [Claude Code](https:
 | 공유 | 오픈 그래프 메타 태그와 미리보기 이미지, 웹 앱 매니페스트, 파비콘 |
 | 접근성 | 버튼과 입력란의 이름, 상태와 오류 알림, 키보드 포커스 표시, 움직임 줄이기 설정 존중 |
 | 배포 | `main`에 머지하면 CI 통과 후 self-hosted 러너가 빌드해 배포하고 healthy가 될 때까지 기다린다 |
+| 집계 | 외부 분석 도구 대신 서버에서 방문과 플레이를 센다. 쿠키가 없고 IP를 저장하지 않는다 |
 
 공개 저장소에 self-hosted 러너를 붙이는 일은 위험하다. 배포 워크플로가 항상 `main`에 있는 파일로만 돌게 하고, 포크에서 온 PR의 워크플로는 승인해야 돌도록 막았다 (아래 "자동 배포").
 
@@ -141,6 +142,7 @@ pnpm build
 | `DB_PATH` | `./data/game.db` | SQLite 파일. 없으면 만들고 마이그레이션을 적용한다 |
 | `WEB_DIST` | `apps/web/dist` | 함께 제공할 웹 빌드 폴더 |
 | `PUBLIC_URL` | 요청의 Host | 사이트의 공개 주소 (`https://example.com`). 링크 미리보기 메타 태그(`og:url`, `og:image`)의 절대 주소에 쓴다. 비우면 요청의 프로토콜과 Host로 만든다 |
+| `STATS_TIMEZONE` | `Asia/Seoul` | 방문 집계에서 하루의 경계를 정하는 시간대 |
 | `TRUST_PROXY` | 꺼짐 | 앞에 있는 리버스 프록시의 단계 수 (`1` 등). 그 단계까지만 `X-Forwarded-For`를 믿는다. 프록시 없이 직접 노출할 때는 켜지 않는다 |
 
 </details>
@@ -203,6 +205,21 @@ docker exec midnight-zone node dist/cli.js hide 12 15            # 기록 숨김
 docker exec midnight-zone node dist/cli.js unhide 12             # 숨김 해제
 docker exec midnight-zone node dist/cli.js hide-nickname 이름    # 닉네임 단위 일괄 숨김 (unhide-nickname으로 해제)
 ```
+
+### 방문과 플레이 집계
+
+외부 분석 도구 없이 서버가 직접 센다. 브라우저에 쿠키나 스크립트를 심지 않는다.
+
+```sh
+docker exec midnight-zone node dist/cli.js stats             # 최근 14일
+docker exec midnight-zone node dist/cli.js stats --days 30
+```
+
+날짜별로 방문 수, 방문자 수, 플레이한 사람, 시작한 판과 끝낸 판(완주율), 한 사람이 한 판 수, 모바일 비율을 보여 주고, 기간 전체의 유입 경로(인스타그램, 카카오톡 같은 앱 안 브라우저 포함)와 접속 주소별 방문 수를 낸다.
+
+- IP와 User-Agent는 저장하지 않는다. 방문자는 그 둘을 그날의 무작위 값과 함께 해시한 값으로만 구분하고, 무작위 값은 날이 지나면 지운다. 그래서 해시에서 IP를 되찾을 수 없고 다른 날의 같은 사람과 이을 수도 없다
+- 검색 엔진과 링크 미리보기 크롤러는 봇으로 따로 센다
+- 조회는 이 CLI로만 한다. 집계를 내주는 공개 API는 없다
 
 ## 저장소 구성
 
