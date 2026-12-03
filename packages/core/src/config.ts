@@ -15,7 +15,7 @@ export const GAME_MODES: readonly GameMode[] = ['classic', 'item'];
  */
 export const RULESET_VERSIONS: Readonly<Record<GameMode, number>> = {
   classic: RULESET_VERSION,
-  item: 1,
+  item: 2,
 };
 
 export function isGameMode(value: unknown): value is GameMode {
@@ -148,6 +148,12 @@ export const ITEM_CONFIG = {
   },
 
   sonar: { clearRadius: 90 },
+  /**
+   * 소나와 해일이 지운 총알은 곧바로 다시 생기지 않는다. 지운 수만큼 목표 총알 수를 낮춰
+   * holdTicks 동안 그대로 두고, 그 뒤 rampTicks 동안 선형으로 되돌린다.
+   * 한꺼번에 다시 생겨 동시에 몰려오는 것을 막고, 지운 뒤 숨 돌릴 틈을 준다.
+   */
+  refill: { holdTicks: 1 * TICK_RATE, rampTicks: 3 * TICK_RATE },
   shrink: { ticks: 6 * TICK_RATE, hitRadiusFactor: 0.5 },
   slow: { ticks: 4 * TICK_RATE, speedFactor: 0.5 },
   ink: { ticks: 5 * TICK_RATE, aimErrorFactor: 4 },
