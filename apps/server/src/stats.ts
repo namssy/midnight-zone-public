@@ -55,6 +55,29 @@ const KNOWN_REFERRERS: [RegExp, string][] = [
   [/(^|\.)naver\.com$/, 'naver'],
   [/(^|\.)kakao\.com$/, 'kakaotalk'],
 ];
+/** 안드로이드 앱은 Referer를 `android-app://<패키지 이름>/` 꼴로 보낸다. 패키지 이름이 호스트 자리에 온다. */
+const ANDROID_APPS: Record<string, string> = {
+  'com.slack': 'slack',
+  'com.instagram.android': 'instagram',
+  'com.kakao.talk': 'kakaotalk',
+  'com.facebook.katana': 'facebook',
+  'com.twitter.android': 'x',
+  'com.nhn.android.search': 'naver',
+  'jp.naver.line.android': 'line',
+  'com.google.android.googlequicksearchbox': 'google',
+  'com.google.android.gm': 'gmail',
+  'org.telegram.messenger': 'telegram',
+};
+
+/** 유입 경로 이름을 하나로 모은다. 예전에 패키지 이름 그대로 쌓인 값도 조회할 때 같은 이름으로 합친다. */
+export function normalizeSource(value: string): string {
+  return ANDROID_APPS[value] ?? value;
+}
+
+/** 접속 주소에서 기본 포트를 뗀다. `example.com:443`과 `example.com`은 같은 주소다. */
+export function normalizeHost(value: string): string {
+  return value.replace(/:(443|80)$/, '');
+}
 
 /** 어디서 들어왔는지. 앱 이름이나 Referer의 호스트, 알 수 없으면 'direct'. */
 export function sourceOf(info: RequestInfo): string {
@@ -63,8 +86,9 @@ export function sourceOf(info: RequestInfo): string {
   const referrer = new URL(info.referer).hostname.toLowerCase();
   // 사이트 안에서의 이동이나 새로고침은 유입이 아니다.
   if (referrer === info.host?.toLowerCase().replace(/:\d+$/, '')) return 'direct';
+  if (ANDROID_APPS[referrer] !== undefined) return ANDROID_APPS[referrer];
   for (const [pattern, name] of KNOWN_REFERRERS) if (pattern.test(referrer)) return name;
-  return SAFE_NAME.test(referrer) ? referrer : 'other';
+  return SAFE_NAME.test(referrer) ? normalizeSource(referrer) : 'other';
 }
 
 export interface DayReport {
@@ -151,7 +175,7 @@ export class Stats {
       // 봇은 방문 수만 따로 세고, 유입 경로와 방문자 집계에는 넣지 않는다.
       if (device === 'bot') return;
 
-      const host = info.host?.toLowerCase() ?? '';
+      const host = normalizeHost(info.host?.toLowerCase() ?? '');
       bump('host', capped('host', SAFE_NAME.test(host) ? host : 'other'));
       if (event === 'visit') bump('source', capped('source', sourceOf(info)));
       // 모드는 서버가 확인한 값만 들어온다 (요청이 지어낼 수 없다).
@@ -220,7 +244,9 @@ export class Stats {
       const sum = new Map<string, number>();
       for (const row of daily) {
         if (row.event !== 'visit' || row.dimension !== dimension) continue;
-        sum.set(row.value, (sum.get(row.value) ?? 0) + row.count);
+        // 예전 방식으로 쌓인 값(패키지 이름, 기본 포트가 붙은 주소)도 같은 이름으로 합친다.
+        const value = dimension === 'host' ? normalizeHost(row.value) : normalizeSource(row.value);
+        sum.set(value, (sum.get(value) ?? 0) + row.count);
       }
       return [...sum]
         .map(([value, n]) => ({ value, count: n }))

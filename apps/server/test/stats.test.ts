@@ -239,6 +239,30 @@ describe('집계가 남기는 것', () => {
   });
 });
 
+describe('이름 합치기', () => {
+  it('기본 포트가 붙은 주소는 같은 주소로 센다', async () => {
+    await visit({ ip: '203.0.113.1', userAgent: MAC, host: 'game.example.com' });
+    await visit({ ip: '203.0.113.2', userAgent: MAC, host: 'game.example.com:443' });
+    await visit({ ip: '203.0.113.3', userAgent: MAC, host: 'game.example.com:8080' });
+    expect(app.stats.report(1).hosts).toEqual([
+      { value: 'game.example.com', count: 2 },
+      { value: 'game.example.com:8080', count: 1 },
+    ]);
+  });
+
+  it('고치기 전에 쌓인 값도 조회할 때 합친다', async () => {
+    await visit({ ip: '203.0.113.1', userAgent: MAC, referer: 'https://app.slack.com/' });
+    db.run(sql`
+      INSERT INTO stats_daily (day, event, dimension, value, count) VALUES
+        ('2026-12-03', 'visit', 'source', 'com.slack', 3),
+        ('2026-12-03', 'visit', 'host', 'game.example.com:443', 1)
+    `);
+    const report = app.stats.report(1);
+    expect(report.sources).toEqual([{ value: 'slack', count: 4 }]);
+    expect(report.hosts).toEqual([{ value: 'game.example.com', count: 2 }]);
+  });
+});
+
 describe('분류', () => {
   it('기기', () => {
     expect(deviceOf(IPHONE)).toBe('mobile');
@@ -258,6 +282,10 @@ describe('분류', () => {
     expect(from(`${IPHONE} KAKAOTALK 25.1.0`)).toBe('kakaotalk');
     expect(from(MAC, 'https://l.instagram.com/?u=x')).toBe('instagram');
     expect(from(MAC, 'https://app.slack.com/client')).toBe('slack');
+    // 안드로이드 앱은 패키지 이름을 Referer로 보낸다.
+    expect(from(IPHONE, 'android-app://com.slack/')).toBe('slack');
+    expect(from(IPHONE, 'android-app://com.kakao.talk/')).toBe('kakaotalk');
+    expect(from(IPHONE, 'android-app://com.example.reader/')).toBe('com.example.reader');
     expect(from(MAC, 'https://blog.example.org/post')).toBe('blog.example.org');
     expect(from(MAC, 'https://game.example.com/')).toBe('direct'); // 새로고침
     expect(from(MAC, 'not a url')).toBe('direct');
